@@ -175,7 +175,7 @@ Workflow transitions are guarded on the server. The browser does not write statu
 | Route | Access | Purpose |
 | --- | --- | --- |
 | `POST /api/v1/requests/` | Public, throttled | Submit a service request |
-| `GET /api/v1/requests/{reference}/` | Public, throttled | Track a request with masked contact data |
+| `GET /api/v1/requests/{reference}/?verification=` | Public, throttled | Track a request after verifying the phone (4+ digits) or email; returns masked contact and driver names |
 | `POST /api/v1/auth/login/` | Public, throttled | Staff JWT login |
 | `POST /api/v1/auth/refresh/` | Public | Rotate staff access token |
 | `GET /api/v1/admin/dashboard/` | Staff | Operations totals and recent activity |
@@ -192,9 +192,11 @@ Before deploying publicly:
 
 - Replace all demonstration company, service, fleet, driver, testimonial, legal, and contact content.
 - Replace demonstration images with owned or fully documented licensed assets and record photographer, source URL, and licence for each file.
-- Set a long random `DJANGO_SECRET_KEY`; never use the Compose fallback.
+- Set `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD`; Compose now refuses to start without them and Django refuses to boot with `DJANGO_DEBUG=False` and no secret key.
 - Set `DJANGO_DEBUG=False`, a real `DJANGO_ALLOWED_HOSTS`, HTTPS, `DJANGO_SECURE_COOKIES=True`, HSTS, and `SECURE_SSL_REDIRECT=True` behind TLS. The Compose defaults disable secure cookies only so the plain-HTTP local demo can use Django admin.
 - Set `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_URL`, and `NEXT_PUBLIC_SITE_URL` to production domains.
+- Staff sessions are stored in HttpOnly, SameSite=Lax cookies managed by the Next.js BFF routes (`/api/auth/*`, `/api/admin/*`). Set `COOKIE_SECURE=true` (or use an `https://` `NEXT_PUBLIC_SITE_URL`) in production. No JWT is stored in browser localStorage.
+- Keep `NEXT_PUBLIC_DEMO_MODE` unset/false in production so demonstration fallback content is never shown if the API is unavailable.
 - Build the frontend with the production `NEXT_PUBLIC_API_URL`.
 - Configure a transactional email provider and verify sender reputation and deliverability.
 - Keep Redis and the Celery worker running for queued email and notification tasks.

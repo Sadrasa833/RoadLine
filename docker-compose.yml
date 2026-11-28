@@ -1,12 +1,12 @@
 x-backend-environment: &backend-environment
-  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-unsafe-docker-demo-secret-change-before-deploying}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set (use a long random value)}
   DJANGO_DEBUG: "False"
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
   DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-America/Toronto}
   DB_ENGINE: postgresql
   POSTGRES_DB: ${POSTGRES_DB:-roadline_towing}
   POSTGRES_USER: ${POSTGRES_USER:-roadline}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roadline_dev_password}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
   POSTGRES_HOST: db
   POSTGRES_PORT: "5432"
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
@@ -31,10 +31,13 @@ x-backend-environment: &backend-environment
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-roadline_towing}
       POSTGRES_USER: ${POSTGRES_USER:-roadline}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roadline_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
     ports:
       - "5433:5432"
     volumes:
@@ -47,6 +50,9 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -59,6 +65,10 @@ services:
   backend:
     build:
       context: ./backend
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
     environment: *backend-environment
     command:
       - sh
@@ -91,6 +101,10 @@ services:
   worker:
     build:
       context: ./backend
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
     environment: *backend-environment
     command: celery -A config worker --loglevel=info
     volumes:
@@ -109,10 +123,16 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000/api/v1}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
     environment:
       API_INTERNAL_URL: http://backend:8000/api/v1
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000/api/v1}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
       - "3000:3000"
     depends_on:

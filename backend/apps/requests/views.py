@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
@@ -18,6 +19,7 @@ from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
 
 from .models import Quote, ServiceRequest
+from .reference import tracking_verification_matches
 from .serializers import (
     AdminQuoteCreateSerializer,
     AdminRequestDetailSerializer,
@@ -64,8 +66,9 @@ class ServiceRequestCreateView(APIView):
         validated_data = dict(serializer.validated_data)
         service = validated_data.pop("service")
         validated_data.pop("company_website", None)
-        validated_data.setdefault("source", "website")
+        validated_data["source"] = "website"
         validated_data.setdefault("consent_policy_version", "2026-01")
+        validated_data["customer_email"] = validated_data["customer_email"].lower()
         validated_data["priority"] = (
             ServiceRequest.Priority.HIGH
             if validated_data.get("request_type") == ServiceRequest.RequestType.IMMEDIATE
@@ -75,21 +78,20 @@ class ServiceRequestCreateView(APIView):
             validated_data["scheduled_date"] = None
             validated_data["scheduled_time_window"] = ""
 
-        customer = (
-            Customer.objects.filter(
-                email__iexact=validated_data["customer_email"],
-                phone=validated_data["customer_phone"],
-            ).first()
-        )
-        if customer is None:
-            customer = Customer.objects.create(
-                name=validated_data["customer_name"],
-                email=validated_data["customer_email"].lower(),
-                phone=validated_data["customer_phone"],
-            )
-
         try:
             with transaction.atomic():
+                customer = (
+                    Customer.objects.filter(
+                        email__iexact=validated_data["customer_email"],
+                        phone=validated_data["customer_phone"],
+                    ).first()
+                )
+                if customer is None:
+                    customer = Customer.objects.create(
+                        name=validated_data["customer_name"],
+                        email=validated_data["customer_email"],
+                        phone=validated_data["customer_phone"],
+                    )
                 request_obj = create_service_request(
                     service=service,
                     validated_data=validated_data,
@@ -131,8 +133,12 @@ class PublicRequestTrackingView(APIView):
 
     def get(self, request, reference):
         request_obj = get_object_or_404(
-            ServiceRequest.objects.select_related("service"), reference__iexact=reference
+            ServiceRequest.objects.select_related("service", "assigned_driver"),
+            reference__iexact=reference,
         )
+        verification = request.query_params.get("verification", "")
+        if not tracking_verification_matches(request_obj, verification):
+            raise Http404
         return Response(PublicRequestTrackingSerializer(request_obj).data)
 
 
@@ -290,6 +296,9 @@ class AdminRequestViewSet(
         serializer = AdminQuoteCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
+            request_obj = ServiceRequest.objects.select_for_update().get(
+                pk=request_obj.pk
+            )
             latest = (
                 request_obj.quotes.order_by("-version").values_list("version", flat=True).first()
                 or 0

@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, LockKeyhole } from "lucide-react";
 
-import { ApiError, getStoredUser, login } from "@/lib/client-api";
+import { ApiError, login } from "@/lib/client-api";
 
 export function LoginForm() {
   const router = useRouter();
@@ -14,12 +14,6 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (getStoredUser() && window.localStorage.getItem("roadline_access")) {
-      router.replace("/admin");
-    }
-  }, [router]);
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -27,6 +21,7 @@ export function LoginForm() {
     try {
       await login(email.trim().toLowerCase(), password);
       router.replace("/admin");
+      router.refresh();
     } catch (caught) {
       setError(
         caught instanceof ApiError
@@ -36,12 +31,6 @@ export function LoginForm() {
     } finally {
       setLoading(false);
     }
-  }
-
-  function useDemoCredentials() {
-    setEmail("admin@roadline.example");
-    setPassword("AdminPass!2026");
-    setError("");
   }
 
   return (
@@ -128,29 +117,6 @@ export function LoginForm() {
           )}
         </button>
       </form>
-
-      <div className="mt-6 border border-dashed border-slate-300 bg-slate-50 p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[0.58rem] font-bold uppercase tracking-[0.12em] text-slate-400">
-              Demo account
-            </p>
-            <p className="mt-1 font-mono text-[0.7rem] text-slate-600">
-              admin@roadline.example
-            </p>
-            <p className="font-mono text-[0.7rem] text-slate-600">
-              AdminPass!2026
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={useDemoCredentials}
-            className="shrink-0 border border-slate-300 bg-white px-3 py-2 text-[0.6rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:border-navy"
-          >
-            Fill
-          </button>
-        </div>
-      </div>
 
       <p className="mt-7 text-center text-[0.65rem] leading-5 text-slate-400">
         By signing in, you agree to follow the operating company&apos;s access

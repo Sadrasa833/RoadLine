@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -48,52 +48,57 @@ export function TrackRequest({
   phone: string;
 }) {
   const [reference, setReference] = useState(initialReference.toUpperCase());
+  const [verification, setVerification] = useState("");
   const [record, setRecord] = useState<TrackingRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
 
-  const lookup = useCallback(async (value: string) => {
-    const clean = value.trim();
-    if (!clean) {
-      setError("Enter the reference number from your request.");
-      return;
-    }
-    setLoading(true);
-    setError("");
-    setSearched(false);
-    setRecord(null);
-    try {
-      const response = await fetch(
-        `${PUBLIC_API_URL}/requests/${encodeURIComponent(clean)}/`,
-        { headers: { Accept: "application/json" } },
-      );
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
+  const lookup = useCallback(
+    async (value: string, contact: string) => {
+      const clean = value.trim();
+      const proof = contact.trim();
+      if (!clean) {
+        setError("Enter the reference number from your request.");
+        return;
+      }
+      if (!proof) {
         setError(
-          response.status === 404
-            ? "No request was found with that reference. Check the reference and try again."
-            : data?.error?.message || "The request could not be retrieved.",
+          "Enter the phone number or email address used on the request to verify access.",
         );
         return;
       }
-      setRecord(data as TrackingRecord);
-    } catch {
-      setError(
-        "The tracking service could not be reached. Please call dispatch instead.",
-      );
-    } finally {
-      setLoading(false);
-      setSearched(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (initialReference) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      void lookup(initialReference);
-    }
-  }, [initialReference, lookup]);
+      setLoading(true);
+      setError("");
+      setSearched(false);
+      setRecord(null);
+      try {
+        const params = new URLSearchParams({ verification: proof });
+        const response = await fetch(
+          `${PUBLIC_API_URL}/requests/${encodeURIComponent(clean)}/?${params.toString()}`,
+          { headers: { Accept: "application/json" } },
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setError(
+            response.status === 404
+              ? "No matching request was found. Check the reference, phone number, and email address and try again."
+              : data?.error?.message || "The request could not be retrieved.",
+          );
+          return;
+        }
+        setRecord(data as TrackingRecord);
+      } catch {
+        setError(
+          "The tracking service could not be reached. Please call dispatch instead.",
+        );
+      } finally {
+        setLoading(false);
+        setSearched(true);
+      }
+    },
+    [],
+  );
 
   const currentIndex = record ? statusIndex(record.status) : -1;
   const isCancelled = record?.status === "cancelled";
@@ -103,32 +108,48 @@ export function TrackRequest({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void lookup(reference);
+          void lookup(reference, verification);
         }}
         className="border border-line bg-white p-5 sm:p-7"
       >
-        <label className="field-label" htmlFor="tracking-reference">
-          Request reference
-        </label>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="space-y-4">
+          <div>
+            <label className="field-label" htmlFor="tracking-reference">
+              Request reference
+            </label>
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="tracking-reference"
+                value={reference}
+                onChange={(event) =>
+                  setReference(event.target.value.toUpperCase())
+                }
+                placeholder="e.g. RDL-2026-ABCDE-12345"
+                autoComplete="off"
+                spellCheck={false}
+                className="field-input pl-11 font-mono tracking-wide"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="tracking-verification">
+              Phone number or email on the request
+            </label>
             <input
-              id="tracking-reference"
-              value={reference}
-              onChange={(event) =>
-                setReference(event.target.value.toUpperCase())
-              }
-              placeholder="e.g. RDL-2026-ABCDE-12345"
+              id="tracking-verification"
+              value={verification}
+              onChange={(event) => setVerification(event.target.value)}
+              placeholder="Last 4 digits of the phone, or the email address"
               autoComplete="off"
               spellCheck={false}
-              className="field-input pl-11 font-mono tracking-wide"
+              className="field-input"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="btn btn-primary clip-corner"
+            className="btn btn-primary clip-corner w-full sm:w-auto"
           >
             {loading ? (
               <>
@@ -144,8 +165,9 @@ export function TrackRequest({
           </button>
         </div>
         <p className="mt-3 text-[0.68rem] text-slate-400">
-          Your reference was shown when the request was submitted. Contact
-          dispatch if you cannot find it.
+          Your reference was shown when the request was submitted. For privacy,
+          tracking also requires the phone number or email address on the
+          request.
         </p>
       </form>
 

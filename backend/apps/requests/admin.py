@@ -55,12 +55,15 @@ class ServiceRequestAdmin(admin.ModelAdmin):
     readonly_fields = (
         "id",
         "reference",
+        "status",
+        "assigned_driver",
+        "assigned_vehicle",
         "created_at",
         "updated_at",
         "completed_at",
         "cancelled_at",
     )
-    autocomplete_fields = ("service", "customer", "assigned_driver", "assigned_vehicle")
+    autocomplete_fields = ("service", "customer")
     inlines = [RequestStatusHistoryInline, QuoteInline]
     date_hierarchy = "created_at"
     fieldsets = (
@@ -152,20 +155,16 @@ class ServiceRequestAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     def get_readonly_fields(self, request, obj=None):
         readonly = list(super().get_readonly_fields(request, obj))
         if obj and obj.status in {
             ServiceRequest.Status.COMPLETED,
             ServiceRequest.Status.CANCELLED,
         }:
-            readonly.extend(
-                [
-                    "service",
-                    "status",
-                    "assigned_driver",
-                    "assigned_vehicle",
-                ]
-            )
+            readonly.append("service")
         return readonly
 
 

@@ -144,18 +144,45 @@ class RequestAPITests(TestCase):
         )
 
     @patch("apps.requests.services.send_request_received_emails.delay")
-    def test_tracking_masks_contact_information(self, email_delay):
+    def test_tracking_requires_matching_verification(self, email_delay):
         create_response = self.client.post(
             "/api/v1/requests/", self.payload, format="json"
         )
         reference = create_response.json()["request"]["reference"]
-        tracking = self.client.get(f"/api/v1/requests/{reference}/")
+        self.assertEqual(
+            self.client.get(f"/api/v1/requests/{reference}/").status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/requests/{reference}/?verification=9999"
+            ).status_code,
+            404,
+        )
+        tracking = self.client.get(
+            f"/api/v1/requests/{reference}/?verification=0123"
+        )
         self.assertEqual(tracking.status_code, 200)
         data = tracking.json()
         self.assertNotEqual(data["customer_email"], self.payload["customer_email"])
         self.assertIn("*", data["customer_email"])
         self.assertIn("*", data["customer_phone"])
+        self.assertNotEqual(data["customer_name"], self.payload["customer_name"])
+        self.assertIn("*", data["customer_name"])
         self.assertNotIn("customer_notes", data)
+        self.assertNotIn("vehicle_make", data)
+
+    @patch("apps.requests.services.send_request_received_emails.delay")
+    def test_tracking_accepts_email_verification(self, email_delay):
+        create_response = self.client.post(
+            "/api/v1/requests/", self.payload, format="json"
+        )
+        reference = create_response.json()["request"]["reference"]
+        tracking = self.client.get(
+            f"/api/v1/requests/{reference}/?verification="
+            + self.payload["customer_email"]
+        )
+        self.assertEqual(tracking.status_code, 200)
+        self.assertEqual(tracking.json()["reference"], reference)
 
 
 class ContactAPITests(TestCase):

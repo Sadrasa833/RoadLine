@@ -8,7 +8,7 @@ from apps.fleet.serializers import PublicVehicleSerializer
 from apps.services.models import Service
 
 from .models import Invoice, Quote, RequestStatusHistory, ServiceRequest
-from .reference import mask_email, mask_phone
+from .reference import mask_email, mask_name, mask_phone
 
 
 class PublicRequestCreateSerializer(serializers.Serializer):
@@ -152,6 +152,7 @@ class PublicRequestReceiptSerializer(serializers.ModelSerializer):
 class PublicRequestTrackingSerializer(serializers.ModelSerializer):
     service = serializers.CharField(source="service.title", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    customer_name = serializers.SerializerMethodField()
     customer_email = serializers.SerializerMethodField()
     customer_phone = serializers.SerializerMethodField()
     assigned_driver = serializers.SerializerMethodField()
@@ -167,9 +168,6 @@ class PublicRequestTrackingSerializer(serializers.ModelSerializer):
             "customer_email",
             "customer_phone",
             "vehicle_type",
-            "vehicle_make",
-            "vehicle_model",
-            "vehicle_year",
             "pickup_city",
             "destination_city",
             "request_type",
@@ -180,6 +178,9 @@ class PublicRequestTrackingSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    def get_customer_name(self, obj):
+        return mask_name(obj.customer_name)
+
     def get_customer_email(self, obj):
         return mask_email(obj.customer_email)
 
@@ -189,7 +190,7 @@ class PublicRequestTrackingSerializer(serializers.ModelSerializer):
     def get_assigned_driver(self, obj):
         if not obj.assigned_driver:
             return None
-        return {"name": obj.assigned_driver.full_name}
+        return {"name": mask_name(obj.assigned_driver.full_name)}
 
 
 class RequestStatusHistorySerializer(serializers.ModelSerializer):

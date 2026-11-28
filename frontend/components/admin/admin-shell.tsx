@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 
-import { clearSession, getStoredUser, logout as revokeSession } from "@/lib/client-api";
+import { logout as revokeSession } from "@/lib/client-api";
 import type { StaffUser } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -42,39 +42,38 @@ function titleForPath(pathname: string): string {
   return "Staff portal";
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({
+  children,
+  initialUser,
+}: {
+  children: React.ReactNode;
+  initialUser: StaffUser | null;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const isLogin = pathname === "/admin/login";
-  const [user, setUser] = useState<StaffUser | null>(null);
-  const [ready, setReady] = useState(false);
+  const [user, setUser] = useState<StaffUser | null>(initialUser);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (isLogin) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setReady(true);
-      return;
-    }
-    const stored = getStoredUser();
-    const token = window.localStorage.getItem("roadline_access");
-    if (!stored || !token) {
-      clearSession();
+    if (isLogin) return;
+    if (!initialUser) {
       router.replace("/admin/login");
       return;
     }
-    setUser(stored);
-    setReady(true);
-  }, [isLogin, router]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUser(initialUser);
+  }, [isLogin, initialUser, router]);
 
-  function logout() {
-    void revokeSession();
-    router.push("/admin/login");
+  async function logout() {
+    await revokeSession();
+    router.replace("/admin/login");
+    router.refresh();
   }
 
   if (isLogin) return <>{children}</>;
 
-  if (!ready) {
+  if (!user) {
     return (
       <div className="grid min-h-screen place-items-center bg-[#f4f6f8]">
         <div className="flex items-center gap-3 text-sm text-slate-500">
@@ -84,8 +83,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-
-  if (!user) return null;
 
   return (
     <div className="min-h-screen bg-[#f4f6f8]">

@@ -69,6 +69,30 @@ class AdminAPITests(TestCase):
         self.assertEqual(dashboard.status_code, 200)
         self.assertGreaterEqual(dashboard.json()["totals"]["all"], 1)
 
+    def test_logout_blacklists_refresh_without_access_token(self):
+        login_data = self.login()
+        refresh = login_data["refresh"]
+        self.client.credentials()
+        response = self.client.post(
+            "/api/v1/auth/logout/", {"refresh": refresh}, format="json"
+        )
+        self.assertEqual(response.status_code, 204, response.content)
+        refreshed = self.client.post(
+            "/api/v1/auth/refresh/", {"refresh": refresh}, format="json"
+        )
+        self.assertEqual(refreshed.status_code, 401, refreshed.content)
+
+    def test_admin_patch_cannot_change_workflow_status(self):
+        self.login()
+        response = self.client.patch(
+            f"/api/v1/admin/requests/{self.request.id}/",
+            {"status": ServiceRequest.Status.COMPLETED},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.request.refresh_from_db()
+        self.assertEqual(self.request.status, ServiceRequest.Status.NEW)
+
     def test_admin_request_list_search_and_detail(self):
         self.login()
         listing = self.client.get("/api/v1/admin/requests/?search=Test")
@@ -106,6 +130,12 @@ class AdminAPITests(TestCase):
         self.assertEqual(self.driver.availability, Driver.Availability.ON_JOB)
         self.assertEqual(self.vehicle.availability, Vehicle.Availability.ON_JOB)
 
+        tracking = self.client.get(
+            f"/api/v1/requests/{self.request.reference}/?verification=0100"
+        )
+        self.assertEqual(tracking.status_code, 200, tracking.content)
+        self.assertIn("*", tracking.json()["assigned_driver"]["name"])
+
         for next_status in ("en_route", "in_progress", "completed"):
             with self.captureOnCommitCallbacks(execute=True):
                 completed = self.client.post(
@@ -118,6 +148,41 @@ class AdminAPITests(TestCase):
         self.driver.refresh_from_db()
         self.assertEqual(self.driver.availability, Driver.Availability.AVAILABLE)
         notification_delay.assert_called()
+
+    def test_driver_cannot_be_assigned_to_two_active_jobs(self):
+        self.login()
+        second = ServiceRequest.objects.create(
+            service=self.service,
+            vehicle_type="car",
+            pickup_address="300 Front Street",
+            pickup_city="Toronto",
+            destination_unknown=True,
+            customer_name="Second Customer",
+            customer_phone="416-555-0199",
+            customer_email="second@example.com",
+            request_type=ServiceRequest.RequestType.IMMEDIATE,
+            status=ServiceRequest.Status.CONFIRMED,
+            consent=True,
+        )
+        self.request.status = ServiceRequest.Status.CONFIRMED
+        self.request.save(update_fields=["status"])
+
+        first = self.client.post(
+            f"/api/v1/admin/requests/{self.request.id}/assign-driver/",
+            {"driver_id": str(self.driver.id), "vehicle_id": str(self.vehicle.id)},
+            format="json",
+        )
+        self.assertEqual(first.status_code, 200, first.content)
+
+        second_response = self.client.post(
+            f"/api/v1/admin/requests/{second.id}/assign-driver/",
+            {"driver_id": str(self.driver.id), "vehicle_id": str(self.vehicle.id)},
+            format="json",
+        )
+        self.assertEqual(second_response.status_code, 400)
+        self.assertIn("driver_id", second_response.json()["error"]["details"])
+        second.refresh_from_db()
+        self.assertIsNone(second.assigned_driver)
 
     @patch("apps.requests.services.send_status_notification.delay")
     def test_invalid_transition_is_rejected(self, notification_delay):

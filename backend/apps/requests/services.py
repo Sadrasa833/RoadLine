@@ -7,6 +7,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.common.exceptions import RequestWorkflowError as ValidationError
+from apps.drivers.models import Driver
+from apps.fleet.models import Vehicle
 from apps.notifications.models import Notification
 from apps.notifications.tasks import send_request_received_emails, send_status_notification
 
@@ -47,6 +49,13 @@ ALLOWED_TRANSITIONS = {
     ServiceRequest.Status.CANCELLED: set(),
 }
 
+ACTIVE_ASSIGNMENT_STATUSES = {
+    ServiceRequest.Status.CONFIRMED,
+    ServiceRequest.Status.DRIVER_ASSIGNED,
+    ServiceRequest.Status.EN_ROUTE,
+    ServiceRequest.Status.IN_PROGRESS,
+}
+
 STATUS_CUSTOMER_MESSAGES = {
     ServiceRequest.Status.PENDING_REVIEW: (
         "Your request is being reviewed by our dispatch team. We will contact you "
@@ -79,15 +88,26 @@ def available_transitions(request_obj):
     )
 
 
+def _release_resource(resource, field_name, request_pk):
+    """Free a driver/vehicle only when no other active job still uses it."""
+    if resource is None:
+        return
+    resource = resource.__class__.objects.select_for_update().get(pk=resource.pk)
+    still_assigned = (
+        ServiceRequest.objects.filter(
+            **{field_name: resource}, status__in=ACTIVE_ASSIGNMENT_STATUSES
+        )
+        .exclude(pk=request_pk)
+        .exists()
+    )
+    if not still_assigned and resource.availability == resource.Availability.ON_JOB:
+        resource.availability = resource.Availability.AVAILABLE
+        resource.save(update_fields=["availability", "updated_at"])
+
+
 def _free_assignment(request_obj):
-    driver = request_obj.assigned_driver
-    vehicle = request_obj.assigned_vehicle
-    if driver and driver.availability == driver.Availability.ON_JOB:
-        driver.availability = driver.Availability.AVAILABLE
-        driver.save(update_fields=["availability", "updated_at"])
-    if vehicle and vehicle.availability == vehicle.Availability.ON_JOB:
-        vehicle.availability = vehicle.Availability.AVAILABLE
-        vehicle.save(update_fields=["availability", "updated_at"])
+    _release_resource(request_obj.assigned_driver, "assigned_driver", request_obj.pk)
+    _release_resource(request_obj.assigned_vehicle, "assigned_vehicle", request_obj.pk)
     request_obj.assigned_driver = None
     request_obj.assigned_vehicle = None
 
@@ -153,14 +173,8 @@ def transition_request(
     if to_status == ServiceRequest.Status.COMPLETED:
         request_obj.completed_at = timezone.now()
         update_fields.append("completed_at")
-        driver = request_obj.assigned_driver
-        vehicle = request_obj.assigned_vehicle
-        if driver:
-            driver.availability = driver.Availability.AVAILABLE
-            driver.save(update_fields=["availability", "updated_at"])
-        if vehicle:
-            vehicle.availability = vehicle.Availability.AVAILABLE
-            vehicle.save(update_fields=["availability", "updated_at"])
+        _release_resource(request_obj.assigned_driver, "assigned_driver", request_obj.pk)
+        _release_resource(request_obj.assigned_vehicle, "assigned_vehicle", request_obj.pk)
     elif to_status == ServiceRequest.Status.CANCELLED:
         request_obj.cancelled_at = timezone.now()
         request_obj.cancellation_reason = cancellation_reason
@@ -270,28 +284,34 @@ def assign_driver_and_vehicle(
                 )
             }
         )
+
+    # Lock the resources so two dispatchers cannot assign the same unit.
+    driver = Driver.objects.select_for_update().get(pk=driver.pk)
+    vehicle = Vehicle.objects.select_for_update().get(pk=vehicle.pk)
+
+    current_driver = request_obj.assigned_driver
+    current_vehicle = request_obj.assigned_vehicle
+    driver_is_current = bool(current_driver and current_driver.pk == driver.pk)
+    vehicle_is_current = bool(current_vehicle and current_vehicle.pk == vehicle.pk)
+
     if driver.employment_status != driver.EmploymentStatus.ACTIVE:
         raise ValidationError({"driver_id": "This driver is not active."})
-    if driver.availability != driver.Availability.AVAILABLE:
+    if driver.availability != driver.Availability.AVAILABLE and not driver_is_current:
         raise ValidationError({"driver_id": "This driver is not available."})
-    if not vehicle.is_active or vehicle.availability != vehicle.Availability.AVAILABLE:
+    if not vehicle.is_active or (
+        vehicle.availability != vehicle.Availability.AVAILABLE and not vehicle_is_current
+    ):
         raise ValidationError({"vehicle_id": "This vehicle is not available."})
     if vehicle.category_id is None:
         raise ValidationError({"vehicle_id": "Invalid vehicle."})
 
-    previous_driver = request_obj.assigned_driver
-    previous_vehicle = request_obj.assigned_vehicle
-    if previous_driver and previous_driver.pk == driver.pk:
-        previous_driver = None
-    if previous_vehicle and previous_vehicle.pk == vehicle.pk:
-        previous_vehicle = None
+    previous_driver = current_driver if not driver_is_current else None
+    previous_vehicle = current_vehicle if not vehicle_is_current else None
 
     if previous_driver:
-        previous_driver.availability = previous_driver.Availability.AVAILABLE
-        previous_driver.save(update_fields=["availability", "updated_at"])
+        _release_resource(previous_driver, "assigned_driver", request_obj.pk)
     if previous_vehicle:
-        previous_vehicle.availability = previous_vehicle.Availability.AVAILABLE
-        previous_vehicle.save(update_fields=["availability", "updated_at"])
+        _release_resource(previous_vehicle, "assigned_vehicle", request_obj.pk)
 
     request_obj.assigned_driver = driver
     request_obj.assigned_vehicle = vehicle

@@ -29,7 +29,7 @@ export default async function TrackPage({ searchParams }: PageProps) {
             <span className="text-orange">things stand.</span>
           </>
         }
-        description="Use the reference number from your submitted request to view its current status. Contact details are masked on this public page."
+        description="Use the reference number from your submitted request plus the phone number or email on the request to view its current status. Contact details are masked on this public page."
         image="/images/service-accident.jpg"
         imageAlt="Vehicle recovery scene"
         compact

@@ -23,7 +23,8 @@ from apps.requests.views import (
     AdminDashboardView,
     AdminNotificationViewSet,
     AdminRequestViewSet,
-    PublicRequestTrackingView,
+    PublicRequestTrackingCodeView,
+    PublicRequestTrackingVerifyView,
     ServiceRequestCreateView,
 )
 from apps.services.views import PublicServiceViewSet
@@ -71,9 +72,14 @@ urlpatterns = [
     path("api/v1/", include(content_urls)),
     path("api/v1/requests/", ServiceRequestCreateView.as_view(), name="request-create"),
     path(
-        "api/v1/requests/<str:reference>/",
-        PublicRequestTrackingView.as_view(),
-        name="request-tracking",
+        "api/v1/requests/<str:reference>/verification/",
+        PublicRequestTrackingCodeView.as_view(),
+        name="request-tracking-code",
+    ),
+    path(
+        "api/v1/requests/<str:reference>/verify/",
+        PublicRequestTrackingVerifyView.as_view(),
+        name="request-tracking-verify",
     ),
     path("api/v1/", include(public_router.urls)),
     path("api/v1/admin/dashboard/", AdminDashboardView.as_view(), name="admin-dashboard"),

@@ -49,6 +49,10 @@ class Vehicle(BaseModel):
     )
     is_active = models.BooleanField(default=True, db_index=True)
     is_featured = models.BooleanField(default=False)
+    is_demo = models.BooleanField(
+        default=False,
+        help_text="Sample record for development and demonstrations.",
+    )
     sort_order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:

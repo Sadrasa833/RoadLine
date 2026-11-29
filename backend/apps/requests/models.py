@@ -184,6 +184,31 @@ class ServiceRequest(BaseModel):
         return self.get_status_display()
 
 
+class TrackingVerification(UUIDModel, TimeStampedModel):
+    """Short-lived, hashed verification code for public request tracking."""
+
+    request = models.ForeignKey(
+        ServiceRequest,
+        on_delete=models.CASCADE,
+        related_name="tracking_verifications",
+    )
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField(db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    requested_ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["request", "created_at"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    def __str__(self):
+        return f"Verification for {self.request.reference}"
+
+
 class RequestStatusHistory(UUIDModel, TimeStampedModel):
     request = models.ForeignKey(
         ServiceRequest, on_delete=models.CASCADE, related_name="status_history"

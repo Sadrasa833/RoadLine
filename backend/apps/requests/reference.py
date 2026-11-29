@@ -52,19 +52,6 @@ def mask_name(name: str) -> str:
     return " ".join(f"{part[0]}{'*' * max(2, len(part) - 1)}" for part in parts)
 
 
-def normalize_phone(value: str) -> str:
-    return "".join(character for character in (value or "") if character.isdigit())
-
-
-def tracking_verification_matches(request_obj, verification: str) -> bool:
-    """Accept the full/partial phone (4+ digits) or full email on the request."""
-    value = (verification or "").strip()
-    if not value:
-        return False
-    if "@" in value:
-        return value.lower() == request_obj.customer_email.lower()
-    digits = normalize_phone(value)
-    phone_digits = normalize_phone(request_obj.customer_phone)
-    if len(digits) < 4 or len(phone_digits) < 4:
-        return False
-    return phone_digits.endswith(digits)
+def generate_tracking_code(length=6):
+    """Generate a cryptographically secure numeric verification code."""
+    return f"{secrets.randbelow(10 ** length):0{length}d}"

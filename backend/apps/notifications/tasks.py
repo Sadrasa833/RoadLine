@@ -100,6 +100,32 @@ def send_status_notification(self, request_id, status_label, message):
         raise self.retry(exc=exc)
 
 
+@shared_task(bind=True, max_retries=2, default_retry_delay=30)
+def send_tracking_verification_email(self, request_id, code):
+    from apps.requests.models import ServiceRequest
+
+    try:
+        request_obj = ServiceRequest.objects.get(pk=request_id)
+        minutes = max(1, settings.TRACKING_OTP_TTL_SECONDS // 60)
+        body = (
+            f"Your tracking verification code for {request_obj.reference} is:\n\n"
+            f"{code}\n\n"
+            f"This code expires in {minutes} minutes and can be used once. "
+            "If you did not request this code, you can ignore this email.\n\n"
+            "For your security, do not share this code with anyone."
+        )
+        _send_and_record(
+            subject=f"Tracking verification code - {request_obj.reference}",
+            body=body,
+            recipients=[request_obj.customer_email],
+        )
+    except ServiceRequest.DoesNotExist:
+        logger.warning("Request %s no longer exists", request_id)
+    except Exception as exc:
+        logger.exception("Failed to send tracking verification for %s", request_id)
+        raise self.retry(exc=exc)
+
+
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def send_contact_notification(self, contact_id):
     from apps.content.models import CompanySettings, ContactMessage

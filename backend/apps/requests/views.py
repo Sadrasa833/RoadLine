@@ -1,7 +1,7 @@
+import logging
+
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.http import Http404
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -12,14 +12,18 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.common.permissions import IsOperationsStaff
+from apps.common.throttling import (
+    TrackingOtpReferenceThrottle,
+    TrackingVerifyReferenceThrottle,
+)
 from apps.customers.models import Customer
 from apps.drivers.models import Driver
 from apps.fleet.models import Vehicle
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
+from apps.notifications.tasks import send_tracking_verification_email
 
 from .models import Quote, ServiceRequest
-from .reference import tracking_verification_matches
 from .serializers import (
     AdminQuoteCreateSerializer,
     AdminRequestDetailSerializer,
@@ -31,9 +35,18 @@ from .serializers import (
     PublicRequestTrackingSerializer,
     QuoteSerializer,
     RequestStatusHistorySerializer,
+    TrackingCodeVerifySerializer,
     TransitionSerializer,
 )
 from .services import assign_driver_and_vehicle, create_service_request, transition_request
+from .tracking import (
+    GENERIC_CODE_MESSAGE,
+    GENERIC_VERIFY_MESSAGE,
+    issue_tracking_code,
+    verify_tracking_code,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class ServiceRequestCreateView(APIView):
@@ -126,19 +139,58 @@ class ServiceRequestCreateView(APIView):
         )
 
 
-class PublicRequestTrackingView(APIView):
-    permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "request_track"
+class PublicRequestTrackingCodeView(APIView):
+    """Email a short-lived verification code without revealing whether it exists."""
 
-    def get(self, request, reference):
-        request_obj = get_object_or_404(
-            ServiceRequest.objects.select_related("service", "assigned_driver"),
-            reference__iexact=reference,
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle, TrackingOtpReferenceThrottle]
+    throttle_scope = "tracking_otp_request"
+
+    def post(self, request, reference):
+        request_obj = ServiceRequest.objects.filter(
+            reference__iexact=reference.strip()
+        ).first()
+        if request_obj is not None and request_obj.customer_email:
+            _, code = issue_tracking_code(
+                request_obj,
+                requested_ip=request.META.get("REMOTE_ADDR"),
+            )
+            try:
+                send_tracking_verification_email.delay(str(request_obj.pk), code)
+            except Exception:
+                logger.exception(
+                    "Unable to queue tracking verification email for %s",
+                    request_obj.pk,
+                )
+        return Response({"message": GENERIC_CODE_MESSAGE}, status=202)
+
+
+class PublicRequestTrackingVerifyView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle, TrackingVerifyReferenceThrottle]
+    throttle_scope = "tracking_verify"
+
+    def post(self, request, reference):
+        serializer = TrackingCodeVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        request_obj = (
+            ServiceRequest.objects.select_related("service", "assigned_driver")
+            .filter(reference__iexact=reference.strip())
+            .first()
         )
-        verification = request.query_params.get("verification", "")
-        if not tracking_verification_matches(request_obj, verification):
-            raise Http404
+        if request_obj is None or not verify_tracking_code(
+            request_obj, serializer.validated_data["code"]
+        ):
+            return Response(
+                {
+                    "error": {
+                        "code": "VERIFICATION_FAILED",
+                        "message": GENERIC_VERIFY_MESSAGE,
+                        "details": None,
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(PublicRequestTrackingSerializer(request_obj).data)
 
 

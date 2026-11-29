@@ -149,6 +149,15 @@ class PublicRequestReceiptSerializer(serializers.ModelSerializer):
         )
 
 
+class TrackingCodeVerifySerializer(serializers.Serializer):
+    code = serializers.RegexField(
+        r"^\d{6}$",
+        error_messages={
+            "invalid": "Enter the six-digit verification code from your email."
+        },
+    )
+
+
 class PublicRequestTrackingSerializer(serializers.ModelSerializer):
     service = serializers.CharField(source="service.title", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)

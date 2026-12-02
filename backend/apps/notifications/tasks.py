@@ -100,8 +100,19 @@ def send_status_notification(self, request_id, status_label, message):
         raise self.retry(exc=exc)
 
 
+def _invalidate_failed_tracking_code(verification_id):
+    if not verification_id:
+        return
+    from apps.requests.models import TrackingVerification
+
+    TrackingVerification.objects.filter(
+        pk=verification_id,
+        consumed_at__isnull=True,
+    ).update(consumed_at=timezone.now(), updated_at=timezone.now())
+
+
 @shared_task(bind=True, max_retries=2, default_retry_delay=30)
-def send_tracking_verification_email(self, request_id, code):
+def send_tracking_verification_email(self, request_id, code, verification_id=None):
     from apps.requests.models import ServiceRequest
 
     try:
@@ -121,8 +132,11 @@ def send_tracking_verification_email(self, request_id, code):
         )
     except ServiceRequest.DoesNotExist:
         logger.warning("Request %s no longer exists", request_id)
+        _invalidate_failed_tracking_code(verification_id)
     except Exception as exc:
         logger.exception("Failed to send tracking verification for %s", request_id)
+        if self.request.retries >= self.max_retries:
+            _invalidate_failed_tracking_code(verification_id)
         raise self.retry(exc=exc)
 
 

@@ -28,3 +28,6 @@ frontend/npm-install.log
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local debugging output
+debug.log

@@ -1,5 +1,6 @@
 """Django settings for the Roadline operations platform."""
 import os
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -28,7 +29,25 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
 
 
+def env_rate(name: str, default: str) -> str:
+    value = env(name, default).strip()
+    if not re.fullmatch(r"\d+/(second|minute|hour|day)", value):
+        raise ImproperlyConfigured(
+            f"{name} must be a DRF throttle rate such as '5/hour'."
+        )
+    return value
+
+
+DJANGO_ENV = env("DJANGO_ENV", "development").strip().lower()
+if DJANGO_ENV not in {"development", "production"}:
+    raise ImproperlyConfigured(
+        "DJANGO_ENV must be either 'development' or 'production'."
+    )
+
 DEBUG = env_bool("DJANGO_DEBUG", False)
+if DJANGO_ENV == "production" and DEBUG:
+    raise ImproperlyConfigured("DJANGO_DEBUG must be False in production.")
+
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:
@@ -37,6 +56,18 @@ if not SECRET_KEY:
         )
     SECRET_KEY = "dev-only-insecure-key-change-before-production"
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
+
+TRACKING_OTP_TTL_SECONDS = int(env("TRACKING_OTP_TTL_SECONDS", "600"))
+if not 300 <= TRACKING_OTP_TTL_SECONDS <= 1800:
+    raise ImproperlyConfigured(
+        "TRACKING_OTP_TTL_SECONDS must be between 300 and 1800 seconds."
+    )
+TRACKING_OTP_MAX_ATTEMPTS = int(env("TRACKING_OTP_MAX_ATTEMPTS", "5"))
+if not 3 <= TRACKING_OTP_MAX_ATTEMPTS <= 10:
+    raise ImproperlyConfigured(
+        "TRACKING_OTP_MAX_ATTEMPTS must be between 3 and 10."
+    )
+DEMO_CONTENT_ENABLED = env_bool("DEMO_CONTENT_ENABLED", DEBUG)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -170,9 +201,12 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.AllowAny",),
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticated",
+    ),
     "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.StandardResultsSetPagination",
     "PAGE_SIZE": 20,
+    "NUM_PROXIES": int(env("DRF_NUM_PROXIES", "1")),
     "DEFAULT_FILTER_BACKENDS": (
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",
@@ -187,8 +221,18 @@ REST_FRAMEWORK = {
         "user": "600/min",
         "request_create": "5/hour",
         "contact_create": "5/hour",
-        "request_track": "30/hour",
+        "tracking_otp_request": env_rate(
+            "TRACKING_OTP_REQUEST_RATE", "5/hour"
+        ),
+        "tracking_otp_reference": env_rate(
+            "TRACKING_OTP_REFERENCE_RATE", "5/hour"
+        ),
+        "tracking_verify": env_rate("TRACKING_VERIFY_RATE", "20/hour"),
+        "tracking_verify_reference": env_rate(
+            "TRACKING_VERIFY_REFERENCE_RATE", "20/hour"
+        ),
         "login": "5/min",
+        "refresh": "30/min",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "apps.common.exceptions.api_exception_handler",
@@ -239,11 +283,21 @@ if REDIS_URL:
             "LOCATION": REDIS_URL,
         }
     }
+elif not DEBUG:
+    raise ImproperlyConfigured(
+        "REDIS_URL must be set when DJANGO_DEBUG is False so throttling is "
+        "shared across application workers."
+    )
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", REDIS_URL or "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", REDIS_URL or "redis://localhost:6379/1")
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", not bool(REDIS_URL))
-CELERY_TASK_EAGER_PROPAGATES = env_bool("CELERY_TASK_EAGER_PROPAGATES", False)
+# When tasks run eagerly (local development and tests), propagate task errors
+# so callers can invalidate one-time tracking codes instead of silently
+# accepting an email that was never delivered.
+CELERY_TASK_EAGER_PROPAGATES = env_bool(
+    "CELERY_TASK_EAGER_PROPAGATES", CELERY_TASK_ALWAYS_EAGER
+)
 CELERY_TASK_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TIMEZONE = TIME_ZONE
@@ -281,9 +335,110 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = SECURE_COOKIES
     CSRF_COOKIE_SECURE = SECURE_COOKIES
     SECURE_HSTS_SECONDS = int(env("SECURE_HSTS_SECONDS", "31536000"))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS", False
+    )
+    SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+if not DEBUG:
+    weak_secret_values = {
+        "dev-only-insecure-key-change-before-production",
+        "django-insecure-change-me",
+    }
+    placeholder_markers = (
+        "replace-with",
+        "replace_with",
+        "change-me",
+        "change_me",
+        "changeme",
+        "placeholder",
+        "your-secret",
+        "your_secret",
+        "strong-database-password",
+    )
+    if (
+        len(SECRET_KEY) < 50
+        or len(set(SECRET_KEY)) < 5
+        or SECRET_KEY in weak_secret_values
+        or SECRET_KEY.startswith("django-insecure-")
+        or any(marker in SECRET_KEY.lower() for marker in placeholder_markers)
+    ):
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY must be a unique value of at least 50 characters "
+            "when DEBUG is False."
+        )
+    public_hosts = [host for host in ALLOWED_HOSTS if host != "backend"]
+    if not public_hosts or any(
+        host in {"*", "localhost", "127.0.0.1", "[::1]"}
+        for host in public_hosts
+    ):
+        raise ImproperlyConfigured(
+            "DJANGO_ALLOWED_HOSTS must list the public production hostnames "
+            "when DEBUG is False."
+        )
+    if not FRONTEND_URL.startswith("https://"):
+        raise ImproperlyConfigured(
+            "FRONTEND_URL must use https when DEBUG is False."
+        )
+    if not CSRF_TRUSTED_ORIGINS or any(
+        not origin.startswith("https://") for origin in CSRF_TRUSTED_ORIGINS
+    ):
+        raise ImproperlyConfigured(
+            "CSRF_TRUSTED_ORIGINS must contain only https origins when DEBUG "
+            "is False."
+        )
+    if any(
+        not origin.startswith("https://") for origin in CORS_ALLOWED_ORIGINS
+    ):
+        raise ImproperlyConfigured(
+            "CORS_ALLOWED_ORIGINS must contain only https origins when DEBUG "
+            "is False."
+        )
+    if not SECURE_SSL_REDIRECT:
+        raise ImproperlyConfigured(
+            "SECURE_SSL_REDIRECT must be enabled when DEBUG is False."
+        )
+    if not SESSION_COOKIE_SECURE or not CSRF_COOKIE_SECURE:
+        raise ImproperlyConfigured(
+            "SESSION_COOKIE_SECURE and CSRF_COOKIE_SECURE must be enabled when "
+            "DEBUG is False."
+        )
+    if SECURE_HSTS_SECONDS <= 0:
+        raise ImproperlyConfigured(
+            "SECURE_HSTS_SECONDS must be greater than zero when DEBUG is False."
+        )
+    insecure_email_backends = {
+        "django.core.mail.backends.console.EmailBackend",
+        "django.core.mail.backends.filebased.EmailBackend",
+        "django.core.mail.backends.locmem.EmailBackend",
+        "django.core.mail.backends.dummy.EmailBackend",
+    }
+    if EMAIL_BACKEND in insecure_email_backends:
+        raise ImproperlyConfigured(
+            "A real email backend must be configured when DEBUG is False."
+        )
+    if (
+        EMAIL_BACKEND.endswith("smtp.EmailBackend")
+        and not EMAIL_HOST
+    ):
+        raise ImproperlyConfigured(
+            "EMAIL_HOST must be set when using the SMTP email backend in "
+            "production."
+        )
+    database_password = DATABASES["default"].get("PASSWORD", "")
+    if DB_ENGINE != "sqlite" and (
+        len(database_password) < 12
+        or database_password in {"postgres", "password", "roadline"}
+        or any(
+            marker in database_password.lower()
+            for marker in placeholder_markers
+        )
+    ):
+        raise ImproperlyConfigured(
+            "POSTGRES_PASSWORD must be a strong, unique value when DEBUG is "
+            "False."
+        )
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024

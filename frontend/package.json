@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build && node scripts/prepare-standalone.mjs",
     "start": "node .next/standalone/server.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:bff": "node --test tests/bff.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.78.0",

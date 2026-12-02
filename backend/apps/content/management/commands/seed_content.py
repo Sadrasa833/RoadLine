@@ -5,7 +5,8 @@ are clearly marked as sample content. Replace them before a production launch.
 """
 from datetime import date
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.content.models import CompanySettings, Faq, Testimonial, WebsitePage
@@ -520,6 +521,12 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        if not settings.DEBUG and not settings.DEMO_CONTENT_ENABLED:
+            raise CommandError(
+                "Sample content is disabled in this environment. Set "
+                "DEMO_CONTENT_ENABLED=true only for an intentional demonstration "
+                "deployment."
+            )
         self.stdout.write("Seeding demonstration content...")
         settings_obj = CompanySettings.objects.first()
         if settings_obj is None:
@@ -676,6 +683,7 @@ class Command(BaseCommand):
                     "availability": Vehicle.Availability.AVAILABLE,
                     "is_active": True,
                     "is_featured": featured,
+                    "is_demo": True,
                     "sort_order": order,
                 },
             )

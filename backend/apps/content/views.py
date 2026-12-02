@@ -1,3 +1,4 @@
+from django.conf import settings
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import generics, status, viewsets
 from rest_framework.permissions import AllowAny
@@ -40,7 +41,12 @@ class PublicTestimonialViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = "id"
 
     def get_queryset(self):
-        return Testimonial.objects.filter(is_published=True).select_related("service")
+        queryset = Testimonial.objects.filter(is_published=True).select_related(
+            "service"
+        )
+        if not settings.DEMO_CONTENT_ENABLED:
+            queryset = queryset.filter(is_sample=False)
+        return queryset
 
 
 class PublicWebsitePageView(generics.RetrieveAPIView):

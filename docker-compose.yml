@@ -1,12 +1,16 @@
+# Development-only Compose configuration. Use docker-compose.prod.yml for
+# production; this file deliberately publishes local ports and weak defaults.
 x-backend-environment: &backend-environment
-  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set (use a long random value)}
-  DJANGO_DEBUG: "False"
+  DJANGO_ENV: development
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-development-secret-change-before-production}
+  DJANGO_DEBUG: "True"
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
   DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-America/Toronto}
+  DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
   DB_ENGINE: postgresql
   POSTGRES_DB: ${POSTGRES_DB:-roadline_towing}
   POSTGRES_USER: ${POSTGRES_USER:-roadline}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roadline}
   POSTGRES_HOST: db
   POSTGRES_PORT: "5432"
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
@@ -16,6 +20,7 @@ x-backend-environment: &backend-environment
   CELERY_BROKER_URL: redis://redis:6379/0
   CELERY_RESULT_BACKEND: redis://redis:6379/1
   CELERY_TASK_ALWAYS_EAGER: "False"
+  CELERY_TASK_EAGER_PROPAGATES: "False"
   DJANGO_EMAIL_BACKEND: ${DJANGO_EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
   EMAIL_HOST: ${EMAIL_HOST:-}
   EMAIL_PORT: ${EMAIL_PORT:-587}
@@ -24,9 +29,11 @@ x-backend-environment: &backend-environment
   EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
   DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-Roadline Dispatch <dispatch@roadline.example>}
   STAFF_NOTIFICATION_EMAILS: ${STAFF_NOTIFICATION_EMAILS:-dispatch@roadline.example}
-  SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
-  DJANGO_SECURE_COOKIES: ${DJANGO_SECURE_COOKIES:-False}
-  SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-0}
+  SECURE_SSL_REDIRECT: "False"
+  DJANGO_SECURE_COOKIES: "False"
+  SECURE_HSTS_SECONDS: "0"
+  DEMO_CONTENT_ENABLED: ${DEMO_CONTENT_ENABLED:-True}
+  DRF_NUM_PROXIES: "0"
 
 services:
   db:
@@ -37,7 +44,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-roadline_towing}
       POSTGRES_USER: ${POSTGRES_USER:-roadline}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roadline}
     ports:
       - "5433:5432"
     volumes:
@@ -123,6 +130,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000/api/v1}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        API_INTERNAL_URL: http://backend:8000/api/v1
     restart: unless-stopped
     init: true
     security_opt:
@@ -132,7 +140,7 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000/api/v1}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
       NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SECURE: "false"
     ports:
       - "3000:3000"
     depends_on:

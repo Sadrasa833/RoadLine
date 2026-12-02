@@ -1,3 +1,4 @@
+from django.conf import settings
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
 from rest_framework.permissions import AllowAny
@@ -26,6 +27,8 @@ class PublicVehicleViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        if not settings.DEMO_CONTENT_ENABLED:
+            queryset = queryset.exclude(is_demo=True)
         if self.request.query_params.get("featured") == "true":
             queryset = queryset.filter(is_featured=True)
         return queryset

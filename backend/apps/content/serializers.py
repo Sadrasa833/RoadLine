@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import CompanySettings, ContactMessage, Faq, Testimonial, WebsitePage
@@ -27,6 +28,13 @@ class CompanySettingsSerializer(serializers.ModelSerializer):
             "demo_notice",
             "is_configured",
         )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not settings.DEMO_CONTENT_ENABLED and not instance.is_configured:
+            for field in ("primary_phone", "emergency_phone", "email", "demo_notice"):
+                data[field] = ""
+        return data
 
 
 class FaqSerializer(serializers.ModelSerializer):

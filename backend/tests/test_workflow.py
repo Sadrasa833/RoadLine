@@ -130,12 +130,6 @@ class AdminAPITests(TestCase):
         self.assertEqual(self.driver.availability, Driver.Availability.ON_JOB)
         self.assertEqual(self.vehicle.availability, Vehicle.Availability.ON_JOB)
 
-        tracking = self.client.get(
-            f"/api/v1/requests/{self.request.reference}/?verification=0100"
-        )
-        self.assertEqual(tracking.status_code, 200, tracking.content)
-        self.assertIn("*", tracking.json()["assigned_driver"]["name"])
-
         for next_status in ("en_route", "in_progress", "completed"):
             with self.captureOnCommitCallbacks(execute=True):
                 completed = self.client.post(

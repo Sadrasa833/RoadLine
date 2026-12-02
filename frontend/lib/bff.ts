@@ -12,10 +12,39 @@ export const API_BASE = (
   "http://127.0.0.1:8000/api/v1"
 ).replace(/\/$/, "");
 
-function secureCookies(): boolean {
-  const override = process.env.COOKIE_SECURE;
-  if (override) return override.trim().toLowerCase() === "true";
+export function secureCookies(): boolean {
+  if (process.env.NODE_ENV === "production") return true;
+  const override = process.env.COOKIE_SECURE?.trim().toLowerCase();
+  if (override === "true" || override === "1") return true;
+  if (override === "false" || override === "0") return false;
   return (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://");
+}
+
+export function backendRequestHeaders(
+  extra?: HeadersInit,
+  request?: Request,
+): Headers {
+  const headers = new Headers(extra);
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
+  if (
+    process.env.NODE_ENV === "production" ||
+    siteUrl.startsWith("https://") ||
+    secureCookies()
+  ) {
+    // Django runs with SECURE_SSL_REDIRECT in production. The Next.js server
+    // reaches Django over the private network, so it must forward the original
+    // public scheme for the proxy header Django trusts.
+    headers.set("X-Forwarded-Proto", "https");
+  }
+  const forwardedFor =
+    request?.headers.get("x-forwarded-for") ||
+    request?.headers.get("x-real-ip");
+  if (forwardedFor) {
+    // Preserve the client address through the BFF so Django's IP throttles
+    // remain per-client instead of collapsing into one shared bucket.
+    headers.set("X-Forwarded-For", forwardedFor);
+  }
+  return headers;
 }
 
 function tokenMaxAge(token: string, fallback: number): number {
@@ -65,13 +94,20 @@ export function clearSessionCookies(store: CookieStore): void {
 
 export async function refreshSession(
   store: CookieStore,
+  request?: Request,
 ): Promise<string | null> {
   const refresh = store.get(REFRESH_COOKIE)?.value;
   if (!refresh) return null;
   try {
     const response = await fetch(`${API_BASE}/auth/refresh/`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: backendRequestHeaders(
+        {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        request,
+      ),
       body: JSON.stringify({ refresh }),
       cache: "no-store",
     });
@@ -88,14 +124,48 @@ export async function refreshSession(
   }
 }
 
+function expectedOrigin(request: Request): string | null {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
+        return null;
+      }
+      return url.origin;
+    } catch {
+      return null;
+    }
+  }
+  if (process.env.NODE_ENV === "production") return null;
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const host = (forwardedHost || request.headers.get("host") || "")
+    .split(",")[0]
+    .trim();
+  if (!host) return null;
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    .trim();
+  const protocol = forwardedProto || new URL(request.url).protocol.slice(0, -1);
+  return `${protocol}://${host}`;
+}
+
 export function isSameOrigin(request: Request): boolean {
+  const method = request.method.toUpperCase();
+  const safeMethod = ["GET", "HEAD", "OPTIONS"].includes(method);
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && !["same-origin", "none"].includes(fetchSite)) {
+    return false;
+  }
+
   const origin = request.headers.get("origin");
-  if (!origin) return true;
-  const host =
-    request.headers.get("x-forwarded-host") || request.headers.get("host");
-  if (!host) return false;
+  if (!origin) return safeMethod;
+
+  const expected = expectedOrigin(request);
+  if (!expected) return false;
   try {
-    return new URL(origin).host === host;
+    return new URL(origin).origin === expected;
   } catch {
     return false;
   }

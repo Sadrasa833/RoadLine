@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+
 import {
   FALLBACK_AREAS,
   FALLBACK_FAQS,
@@ -19,15 +21,27 @@ import type {
   WebsitePage,
 } from "./types";
 
-const INTERNAL_API_URL = (
+const configuredApiUrl =
   process.env.API_INTERNAL_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "http://127.0.0.1:8000/api/v1"
+  "http://127.0.0.1:8000/api/v1";
+const INTERNAL_API_URL = (
+  configuredApiUrl.startsWith("http")
+    ? configuredApiUrl
+    : "http://127.0.0.1:8000/api/v1"
 ).replace(/\/$/, "");
 
+// Sample/fallback content is a development convenience only. Production
+// builds must never silently render demonstration data when the API is down.
 const DEMO_FALLBACK_ENABLED =
-  process.env.NEXT_PUBLIC_DEMO_MODE === "true" ||
-  process.env.NODE_ENV !== "production";
+  process.env.NODE_ENV !== "production" &&
+  process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+
+const FORWARDED_PROTO_HEADERS: Record<string, string> =
+  process.env.NODE_ENV === "production" ||
+  (process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https://")
+    ? { "X-Forwarded-Proto": "https" }
+    : {};
 
 const UNAVAILABLE_SETTINGS: CompanySettings = {
   company_name: "Roadline Towing & Transport",
@@ -52,10 +66,22 @@ const UNAVAILABLE_SETTINGS: CompanySettings = {
 };
 
 async function request<T>(path: string): Promise<T | null> {
+  let clientIp: string | null = null;
+  try {
+    const incoming = await headers();
+    clientIp = incoming.get("x-forwarded-for") || incoming.get("x-real-ip");
+  } catch {
+    // Static generation has no request scope; no client IP to forward.
+  }
+
   try {
     const response = await fetch(`${INTERNAL_API_URL}${path}`, {
       cache: "no-store",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...FORWARDED_PROTO_HEADERS,
+        ...(clientIp ? { "X-Forwarded-For": clientIp } : {}),
+      },
     });
     if (!response.ok) return null;
     return (await response.json()) as T;

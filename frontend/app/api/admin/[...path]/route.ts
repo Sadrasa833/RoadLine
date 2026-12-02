@@ -5,6 +5,7 @@ import {
   ACCESS_COOKIE,
   API_BASE,
   apiError,
+  backendRequestHeaders,
   clearSessionCookies,
   isSameOrigin,
   refreshSession,
@@ -31,7 +32,10 @@ async function forward(
   const store = await cookies();
   const access = store.get(ACCESS_COOKIE)?.value;
 
-  const headers = new Headers({ Accept: "application/json" });
+  const headers = backendRequestHeaders(
+    { Accept: "application/json" },
+    request,
+  );
   let body: string | undefined;
   if (!["GET", "HEAD"].includes(request.method)) {
     const raw = await request.text();
@@ -70,7 +74,7 @@ async function forward(
   }
 
   if (backendResponse.status === 401) {
-    const newAccess = await refreshSession(store);
+    const newAccess = await refreshSession(store, request);
     if (!newAccess) {
       clearSessionCookies(store);
       return apiError(

@@ -42,6 +42,7 @@ from .services import assign_driver_and_vehicle, create_service_request, transit
 from .tracking import (
     GENERIC_CODE_MESSAGE,
     GENERIC_VERIFY_MESSAGE,
+    invalidate_tracking_code,
     issue_tracking_code,
     verify_tracking_code,
 )
@@ -151,13 +152,16 @@ class PublicRequestTrackingCodeView(APIView):
             reference__iexact=reference.strip()
         ).first()
         if request_obj is not None and request_obj.customer_email:
-            _, code = issue_tracking_code(
+            verification, code = issue_tracking_code(
                 request_obj,
                 requested_ip=request.META.get("REMOTE_ADDR"),
             )
             try:
-                send_tracking_verification_email.delay(str(request_obj.pk), code)
+                send_tracking_verification_email.delay(
+                    str(request_obj.pk), code, str(verification.pk)
+                )
             except Exception:
+                invalidate_tracking_code(verification)
                 logger.exception(
                     "Unable to queue tracking verification email for %s",
                     request_obj.pk,

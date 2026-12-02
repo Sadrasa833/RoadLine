@@ -139,9 +139,6 @@ export type TrackingRecord = {
   customer_email: string;
   customer_phone: string;
   vehicle_type: string;
-  vehicle_make: string;
-  vehicle_model: string;
-  vehicle_year: number | null;
   pickup_city: string;
   destination_city: string;
   request_type: string;

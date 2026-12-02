@@ -1,0 +1,185 @@
+# Production Compose configuration.
+#
+# Usage:
+#   docker compose --env-file /path/to/production.env -f docker-compose.prod.yml up -d --build
+#
+# Only the frontend port is published. PostgreSQL, Redis, Django, and Celery are
+# reachable only on the private Compose network. Terminate TLS in a reverse
+# proxy in front of the frontend and forward X-Forwarded-Proto: https.
+
+x-backend-environment: &backend-environment
+  DJANGO_ENV: production
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set to a long random value}
+  DJANGO_DEBUG: "False"
+  # ``backend`` is the private Compose network name used by the Next.js server
+  # and health checks. It is never published to the public internet.
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?DJANGO_ALLOWED_HOSTS must list the public hostnames},backend
+  DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-America/Toronto}
+  DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+  DB_ENGINE: postgresql
+  POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set}
+  POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set to a strong unique value}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  DB_CONN_MAX_AGE: ${DB_CONN_MAX_AGE:-60}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS must list the public https origin}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?CSRF_TRUSTED_ORIGINS must list the public https origin}
+  FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL must be the public https site URL}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+  CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/1}
+  CELERY_TASK_ALWAYS_EAGER: "False"
+  CELERY_TASK_EAGER_PROPAGATES: "False"
+  DJANGO_EMAIL_BACKEND: ${DJANGO_EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+  EMAIL_HOST: ${EMAIL_HOST:-}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:?DEFAULT_FROM_EMAIL must be set}
+  STAFF_NOTIFICATION_EMAILS: ${STAFF_NOTIFICATION_EMAILS:?STAFF_NOTIFICATION_EMAILS must be set}
+  JWT_ACCESS_MINUTES: ${JWT_ACCESS_MINUTES:-30}
+  JWT_REFRESH_DAYS: ${JWT_REFRESH_DAYS:-1}
+  TRACKING_OTP_TTL_SECONDS: ${TRACKING_OTP_TTL_SECONDS:-600}
+  TRACKING_OTP_MAX_ATTEMPTS: ${TRACKING_OTP_MAX_ATTEMPTS:-5}
+  TRACKING_OTP_REQUEST_RATE: ${TRACKING_OTP_REQUEST_RATE:-5/hour}
+  TRACKING_OTP_REFERENCE_RATE: ${TRACKING_OTP_REFERENCE_RATE:-5/hour}
+  TRACKING_VERIFY_RATE: ${TRACKING_VERIFY_RATE:-20/hour}
+  TRACKING_VERIFY_REFERENCE_RATE: ${TRACKING_VERIFY_REFERENCE_RATE:-20/hour}
+  SECURE_SSL_REDIRECT: "True"
+  DJANGO_SECURE_COOKIES: "True"
+  SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-31536000}
+  SECURE_HSTS_INCLUDE_SUBDOMAINS: ${SECURE_HSTS_INCLUDE_SUBDOMAINS:-False}
+  SECURE_HSTS_PRELOAD: ${SECURE_HSTS_PRELOAD:-False}
+  DEMO_CONTENT_ENABLED: "False"
+  DRF_NUM_PROXIES: ${DRF_NUM_PROXIES:-1}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set to a strong unique value}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment: *backend-environment
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py migrate --noinput &&
+        python manage.py collectstatic --noinput &&
+        gunicorn config.wsgi:application --bind 0.0.0.0:8000
+        --workers 3 --timeout 120 --access-logfile -
+    expose:
+      - "8000"
+    volumes:
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request;
+          host = os.environ.get("DJANGO_ALLOWED_HOSTS", "backend").split(",")[0].strip();
+          request = urllib.request.Request(
+          "http://127.0.0.1:8000/api/v1/health/",
+          headers={"Host": host, "X-Forwarded-Proto": "https"});
+          urllib.request.urlopen(request, timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment: *backend-environment
+    command: celery -A config worker --loglevel=info
+    volumes:
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: /api/v1
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?NEXT_PUBLIC_SITE_URL must be the public https site URL}
+        API_INTERNAL_URL: http://backend:8000/api/v1
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      API_INTERNAL_URL: http://backend:8000/api/v1
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?NEXT_PUBLIC_SITE_URL must be the public https site URL}
+      NEXT_PUBLIC_DEMO_MODE: "false"
+      COOKIE_SECURE: "true"
+    ports:
+      # Bind to loopback so the public can only reach Next.js through the
+      # TLS-terminating reverse proxy on the Docker host.
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_data:

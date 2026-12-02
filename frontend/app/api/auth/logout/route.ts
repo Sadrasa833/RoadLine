@@ -4,6 +4,7 @@ import {
   API_BASE,
   REFRESH_COOKIE,
   apiError,
+  backendRequestHeaders,
   clearSessionCookies,
   isSameOrigin,
 } from "@/lib/bff";
@@ -20,10 +21,13 @@ export async function POST(request: Request) {
     try {
       await fetch(`${API_BASE}/auth/logout/`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
+        headers: backendRequestHeaders(
+          {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          request,
+        ),
         body: JSON.stringify({ refresh }),
         cache: "no-store",
       });

@@ -7,7 +7,9 @@ import {
   ArrowRight,
   Check,
   Clock3,
+  KeyRound,
   Loader2,
+  MailCheck,
   MapPin,
   Phone,
   Search,
@@ -34,12 +36,6 @@ function statusIndex(status: string): number {
   return progressSteps.findIndex((step) => step.value === status);
 }
 
-function vehicleLabel(record: TrackingRecord): string {
-  return [record.vehicle_year, record.vehicle_make, record.vehicle_model]
-    .filter(Boolean)
-    .join(" ");
-}
-
 export function TrackRequest({
   initialReference = "",
   phone,
@@ -48,57 +44,105 @@ export function TrackRequest({
   phone: string;
 }) {
   const [reference, setReference] = useState(initialReference.toUpperCase());
-  const [verification, setVerification] = useState("");
+  const [code, setCode] = useState("");
   const [record, setRecord] = useState<TrackingRecord | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [codeRequested, setCodeRequested] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState("");
-  const [searched, setSearched] = useState(false);
+  const [notice, setNotice] = useState("");
 
-  const lookup = useCallback(
-    async (value: string, contact: string) => {
-      const clean = value.trim();
-      const proof = contact.trim();
-      if (!clean) {
-        setError("Enter the reference number from your request.");
+  const requestCode = useCallback(async (value: string) => {
+    const clean = value.trim();
+    if (!clean) {
+      setError("Enter the reference number from your request.");
+      return;
+    }
+    setSendingCode(true);
+    setError("");
+    setNotice("");
+    setRecord(null);
+    try {
+      const response = await fetch(
+        `${PUBLIC_API_URL}/requests/${encodeURIComponent(clean)}/verification/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: "{}",
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(
+          data?.error?.message ||
+            "A verification code could not be requested. Please try again shortly.",
+        );
         return;
       }
-      if (!proof) {
+      setCodeRequested(true);
+      setCode("");
+      setNotice(
+        data?.message ||
+          "If a request matches that reference, a verification code has been sent to the email address on file.",
+      );
+    } catch {
+      setError(
+        "The tracking service could not be reached. Please call dispatch instead.",
+      );
+    } finally {
+      setSendingCode(false);
+    }
+  }, []);
+
+  const verifyCode = useCallback(async () => {
+    const clean = reference.trim();
+    if (!/^\d{6}$/.test(code.trim())) {
+      setError("Enter the six-digit verification code from your email.");
+      return;
+    }
+    setVerifying(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `${PUBLIC_API_URL}/requests/${encodeURIComponent(clean)}/verify/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ code: code.trim() }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
         setError(
-          "Enter the phone number or email address used on the request to verify access.",
+          data?.error?.message ||
+            "The verification code is invalid or has expired.",
         );
         return;
       }
-      setLoading(true);
-      setError("");
-      setSearched(false);
-      setRecord(null);
-      try {
-        const params = new URLSearchParams({ verification: proof });
-        const response = await fetch(
-          `${PUBLIC_API_URL}/requests/${encodeURIComponent(clean)}/?${params.toString()}`,
-          { headers: { Accept: "application/json" } },
-        );
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          setError(
-            response.status === 404
-              ? "No matching request was found. Check the reference, phone number, and email address and try again."
-              : data?.error?.message || "The request could not be retrieved.",
-          );
-          return;
-        }
-        setRecord(data as TrackingRecord);
-      } catch {
-        setError(
-          "The tracking service could not be reached. Please call dispatch instead.",
-        );
-      } finally {
-        setLoading(false);
-        setSearched(true);
-      }
-    },
-    [],
-  );
+      setRecord(data as TrackingRecord);
+      setNotice("");
+    } catch {
+      setError(
+        "The tracking service could not be reached. Please call dispatch instead.",
+      );
+    } finally {
+      setVerifying(false);
+    }
+  }, [code, reference]);
+
+  const resetLookup = useCallback(() => {
+    setCodeRequested(false);
+    setCode("");
+    setRecord(null);
+    setError("");
+    setNotice("");
+  }, []);
 
   const currentIndex = record ? statusIndex(record.status) : -1;
   const isCancelled = record?.status === "cancelled";
@@ -108,7 +152,11 @@ export function TrackRequest({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void lookup(reference, verification);
+          if (codeRequested) {
+            void verifyCode();
+          } else {
+            void requestCode(reference);
+          }
         }}
         className="border border-line bg-white p-5 sm:p-7"
       >
@@ -122,65 +170,114 @@ export function TrackRequest({
               <input
                 id="tracking-reference"
                 value={reference}
-                onChange={(event) =>
-                  setReference(event.target.value.toUpperCase())
-                }
+                onChange={(event) => {
+                  setReference(event.target.value.toUpperCase());
+                  if (codeRequested) resetLookup();
+                }}
                 placeholder="e.g. RDL-2026-ABCDE-12345"
                 autoComplete="off"
                 spellCheck={false}
+                readOnly={codeRequested}
                 className="field-input pl-11 font-mono tracking-wide"
               />
             </div>
           </div>
-          <div>
-            <label className="field-label" htmlFor="tracking-verification">
-              Phone number or email on the request
-            </label>
-            <input
-              id="tracking-verification"
-              value={verification}
-              onChange={(event) => setVerification(event.target.value)}
-              placeholder="Last 4 digits of the phone, or the email address"
-              autoComplete="off"
-              spellCheck={false}
-              className="field-input"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn btn-primary clip-corner w-full sm:w-auto"
-          >
-            {loading ? (
-              <>
-                Checking
-                <Loader2 className="h-4 w-4 animate-spin" />
-              </>
-            ) : (
-              <>
-                Track request
-                <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </button>
+
+          {codeRequested ? (
+            <>
+              <div>
+                <label className="field-label" htmlFor="tracking-code">
+                  Verification code
+                </label>
+                <div className="relative">
+                  <KeyRound className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    id="tracking-code"
+                    value={code}
+                    onChange={(event) =>
+                      setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    placeholder="Six-digit code from your email"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    spellCheck={false}
+                    className="field-input pl-11 font-mono tracking-[0.3em]"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <button
+                  type="submit"
+                  disabled={verifying}
+                  className="btn btn-primary clip-corner w-full sm:w-auto"
+                >
+                  {verifying ? (
+                    <>
+                      Verifying
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    </>
+                  ) : (
+                    <>
+                      Verify and view request
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void requestCode(reference)}
+                  disabled={sendingCode || verifying}
+                  className="btn btn-outline-dark w-full sm:w-auto"
+                >
+                  {sendingCode ? "Sending" : "Resend code"}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetLookup}
+                  className="text-xs font-semibold text-slate-500 underline-offset-4 hover:text-navy hover:underline"
+                >
+                  Use a different reference
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="submit"
+              disabled={sendingCode}
+              className="btn btn-primary clip-corner w-full sm:w-auto"
+            >
+              {sendingCode ? (
+                <>
+                  Sending code
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                </>
+              ) : (
+                <>
+                  Send verification code
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </button>
+          )}
         </div>
         <p className="mt-3 text-[0.68rem] text-slate-400">
-          Your reference was shown when the request was submitted. For privacy,
-          tracking also requires the phone number or email address on the
-          request.
+          {codeRequested
+            ? "Enter the six-digit code sent to the email address on file. The code expires after a short period and can be used once."
+            : "For privacy, we email a short-lived verification code to the address on the request. The response is the same whether or not the reference exists."}
         </p>
       </form>
+
+      {notice && (
+        <div className="mt-4 flex items-start gap-2.5 border border-emerald-200 bg-emerald-50 p-4 text-[0.78rem] leading-5 text-emerald-800">
+          <MailCheck className="mt-0.5 h-4 w-4 shrink-0" />
+          {notice}
+        </div>
+      )}
 
       {error && (
         <div className="mt-4 flex items-start gap-2.5 border border-red-200 bg-red-50 p-4 text-[0.78rem] leading-5 text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           {error}
-        </div>
-      )}
-
-      {searched && !record && !error && (
-        <div className="mt-4 border border-line bg-white p-8 text-center text-sm text-slate-500">
-          No matching request was found.
         </div>
       )}
 
@@ -299,7 +396,7 @@ export function TrackRequest({
                 <Detail
                   icon={Truck}
                   label="Vehicle"
-                  value={vehicleLabel(record) || humanizeStatus(record.vehicle_type)}
+                  value={humanizeStatus(record.vehicle_type)}
                 />
                 <Detail
                   icon={MapPin}

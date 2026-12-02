@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import {
   API_BASE,
   apiError,
+  backendRequestHeaders,
   isSameOrigin,
   setSessionCookies,
 } from "@/lib/bff";
@@ -21,10 +22,13 @@ export async function POST(request: Request) {
   try {
     backendResponse = await fetch(`${API_BASE}/auth/login/`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
+      headers: backendRequestHeaders(
+        {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        request,
+      ),
       body: raw,
       cache: "no-store",
     });

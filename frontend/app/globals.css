@@ -417,3 +417,46 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media print {
+  @page {
+    margin: 12mm;
+    size: A4 portrait;
+  }
+
+  body {
+    background: #fff;
+    color: #0b1523;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .admin-sidebar,
+  .admin-header,
+  .no-print {
+    display: none !important;
+  }
+
+  .admin-content {
+    padding-left: 0 !important;
+  }
+
+  .admin-main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .executive-dashboard {
+    display: block;
+  }
+
+  .executive-print-section {
+    break-inside: avoid;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  .executive-dashboard > * {
+    margin-bottom: 10px;
+  }
+}

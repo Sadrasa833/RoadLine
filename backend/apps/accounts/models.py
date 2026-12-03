@@ -35,6 +35,7 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     class Role(models.TextChoices):
         ADMIN = "admin", "Administrator"
+        EXECUTIVE = "executive", "Executive"
         DISPATCHER = "dispatcher", "Dispatcher"
         EDITOR = "editor", "Content editor"
 

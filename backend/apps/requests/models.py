@@ -303,7 +303,11 @@ class Invoice(BaseModel):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["request", "status"])]
+        indexes = [
+            models.Index(fields=["request", "status"]),
+            models.Index(fields=["status", "paid_on"]),
+            models.Index(fields=["status", "issued_on"]),
+        ]
 
     def __str__(self):
         return self.number

@@ -27,3 +27,17 @@ class IsContentStaff(BasePermission):
             and user.is_staff
             and user.role in {"admin", "editor"}
         )
+
+
+class IsExecutiveStaff(BasePermission):
+    message = "Executive access requires an active executive or administrator account."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and user.is_active
+            and user.is_staff
+            and user.role in {"admin", "executive"}
+        )

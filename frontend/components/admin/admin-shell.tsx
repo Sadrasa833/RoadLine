@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  BarChart3,
   Bell,
   ClipboardList,
   ExternalLink,
@@ -21,19 +22,52 @@ import { cn } from "@/lib/utils";
 
 import { Logo } from "../site/logo";
 
+const operationsRoles: StaffUser["role"][] = [
+  "admin",
+  "dispatcher",
+  "editor",
+];
+
 const navigation = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  {
+    href: "/admin/executive",
+    label: "Executive",
+    icon: BarChart3,
+    exact: true,
+    roles: ["admin", "executive"] as StaffUser["role"][],
+  },
+  {
+    href: "/admin",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    exact: true,
+    roles: operationsRoles,
+  },
   {
     href: "/admin/requests",
     label: "Requests",
     icon: ClipboardList,
     exact: false,
+    roles: operationsRoles,
   },
-  { href: "/admin/fleet", label: "Fleet", icon: Truck, exact: false },
-  { href: "/admin/drivers", label: "Drivers", icon: UsersRound, exact: false },
+  {
+    href: "/admin/fleet",
+    label: "Fleet",
+    icon: Truck,
+    exact: false,
+    roles: operationsRoles,
+  },
+  {
+    href: "/admin/drivers",
+    label: "Drivers",
+    icon: UsersRound,
+    exact: false,
+    roles: operationsRoles,
+  },
 ];
 
 function titleForPath(pathname: string): string {
+  if (pathname.startsWith("/admin/executive")) return "Executive command center";
   if (pathname === "/admin") return "Operations overview";
   if (pathname.startsWith("/admin/requests/")) return "Request detail";
   if (pathname.startsWith("/admin/requests")) return "Service requests";
@@ -63,7 +97,17 @@ export function AdminShell({
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(initialUser);
-  }, [isLogin, initialUser, router]);
+    if (
+      initialUser.role === "executive" &&
+      !pathname.startsWith("/admin/executive")
+    ) {
+      router.replace("/admin/executive");
+    }
+  }, [isLogin, initialUser, pathname, router]);
+
+  const visibleNavigation = user
+    ? navigation.filter((item) => item.roles.includes(user.role))
+    : [];
 
   async function logout() {
     await revokeSession();
@@ -97,7 +141,7 @@ export function AdminShell({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[262px] flex-col bg-ink text-white transition-transform duration-300 lg:translate-x-0",
+          "admin-sidebar fixed inset-y-0 left-0 z-50 flex w-[262px] flex-col bg-ink text-white transition-transform duration-300 lg:translate-x-0",
           menuOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -117,10 +161,10 @@ export function AdminShell({
 
         <div className="px-4 pt-6">
           <p className="px-3 text-[0.55rem] font-bold uppercase tracking-[0.2em] text-white/25">
-            Operations
+            {user.role === "executive" ? "Intelligence" : "Workspace"}
           </p>
           <nav className="mt-3 space-y-1">
-            {navigation.map((item) => {
+            {visibleNavigation.map((item) => {
               const active = item.exact
                 ? pathname === item.href
                 : pathname.startsWith(item.href);
@@ -171,8 +215,8 @@ export function AdminShell({
         </div>
       </aside>
 
-      <div className="lg:pl-[262px]">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:h-20 lg:px-8">
+      <div className="admin-content lg:pl-[262px]">
+        <header className="admin-header sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:h-20 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -184,7 +228,9 @@ export function AdminShell({
             </button>
             <div>
               <p className="text-[0.55rem] font-bold uppercase tracking-[0.14em] text-slate-400">
-                Dispatch console
+                {user.role === "executive"
+                  ? "Executive intelligence"
+                  : "Dispatch console"}
               </p>
               <h1 className="mt-0.5 font-display text-xl font-bold uppercase tracking-wide text-navy lg:text-2xl">
                 {titleForPath(pathname)}
@@ -193,13 +239,15 @@ export function AdminShell({
           </div>
 
           <div className="flex items-center gap-3 sm:gap-5">
-            <Link
-              href="/admin/requests?status=new"
-              className="relative grid h-9 w-9 place-items-center text-slate-400 transition hover:text-navy"
-              aria-label="Open new requests"
-            >
-              <Bell className="h-4.5 w-4.5" />
-            </Link>
+            {user.role !== "executive" && (
+              <Link
+                href="/admin/requests?status=new"
+                className="relative grid h-9 w-9 place-items-center text-slate-400 transition hover:text-navy"
+                aria-label="Open new requests"
+              >
+                <Bell className="h-4.5 w-4.5" />
+              </Link>
+            )}
             <div className="hidden h-8 w-px bg-slate-200 sm:block" />
             <div className="hidden items-center gap-3 sm:flex">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-navy text-xs font-bold text-white">
@@ -228,7 +276,7 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="admin-main p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

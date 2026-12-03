@@ -72,6 +72,23 @@ export async function logout(): Promise<void> {
   }
 }
 
+function adminPath(path: string): string {
+  const [pathname, search] = path.split("?");
+  return `/api${pathname.replace(/\/+$/, "")}${search ? `?${search}` : ""}`;
+}
+
+async function responseError(
+  response: Response,
+  fallback: string,
+): Promise<ApiError> {
+  const data = await response.json().catch(() => null);
+  return new ApiError(
+    data?.error?.message || data?.detail || fallback,
+    response.status,
+    data?.error?.details || data,
+  );
+}
+
 export async function adminFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -82,26 +99,39 @@ export async function adminFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const [pathname, search] = path.split("?");
-  const normalizedPath = `/api${pathname.replace(/\/+$/, "")}${
-    search ? `?${search}` : ""
-  }`;
-
-  const response = await fetch(normalizedPath, {
+  const response = await fetch(adminPath(path), {
     ...options,
     headers,
     cache: "no-store",
   });
 
-  const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(
-      data?.error?.message ||
-        data?.detail ||
-        "The request could not be completed.",
-      response.status,
-      data?.error?.details || data,
+    throw await responseError(
+      response,
+      "The request could not be completed.",
     );
   }
-  return data as T;
+  if (response.status === 204) return null as T;
+  return (await response.json()) as T;
+}
+
+export async function adminDownload(
+  path: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await fetch(adminPath(path), {
+    headers: { Accept: "text/csv" },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw await responseError(
+      response,
+      "The report could not be downloaded.",
+    );
+  }
+  const disposition = response.headers.get("content-disposition") || "";
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  return {
+    blob: await response.blob(),
+    filename: match?.[1] || "roadline-executive-report.csv",
+  };
 }

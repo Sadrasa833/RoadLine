@@ -19,8 +19,10 @@ export function LoginForm() {
     setError("");
     setLoading(true);
     try {
-      await login(email.trim().toLowerCase(), password);
-      router.replace("/admin");
+      const user = await login(email.trim().toLowerCase(), password);
+      router.replace(
+        user.role === "executive" ? "/admin/executive" : "/admin",
+      );
       router.refresh();
     } catch (caught) {
       setError(

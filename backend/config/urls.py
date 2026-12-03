@@ -12,6 +12,7 @@ from apps.content import urls as content_urls
 from apps.content.views import PublicFaqViewSet, PublicTestimonialViewSet
 from apps.customers.views import AdminCustomerViewSet
 from apps.drivers.views import AdminDriverViewSet
+from apps.executive import urls as executive_urls
 from apps.fleet.views import (
     AdminVehicleCategoryViewSet,
     AdminVehicleViewSet,
@@ -83,6 +84,7 @@ urlpatterns = [
     ),
     path("api/v1/", include(public_router.urls)),
     path("api/v1/admin/dashboard/", AdminDashboardView.as_view(), name="admin-dashboard"),
+    path("api/v1/admin/executive/", include(executive_urls)),
     path("api/v1/admin/", include(admin_router.urls)),
     path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
     path(

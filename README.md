@@ -35,6 +35,17 @@ The included company details, reviews, drivers, vehicles, and service content ar
 - Fleet and driver records with create/edit panels and availability management
 - Admin routes are excluded from indexing
 
+### Executive dashboard
+
+- Role-restricted executive workspace at `/admin/executive`
+- Collected revenue from paid CAD invoices, recorded completed-job value, receivables, and invoice aging
+- Revenue trend, service/city mix, quote pipeline context, and period-over-period comparisons
+- Operational pipeline, cycle times, bottlenecks, at-risk work, fleet capacity, driver workload, and customer retention
+- Rule-based signals, alerts, data-quality warnings, and explicit unavailable-metric disclosures
+- Request-level report with created/completed basis, status filters, pagination, and audited CSV export
+- CSV exports exclude customer names, emails, phones, and internal notes; exports are capped at 10,000 rows
+- See `CEO_DASHBOARD.md` for metric definitions, formulas, limitations, and access setup
+
 ### Backend
 
 - PostgreSQL models and migrations for content, services, locations, fleet, drivers, customers, requests, quotes, invoices, notifications, and staff users
@@ -43,7 +54,7 @@ The included company details, reviews, drivers, vehicles, and service content ar
 - Eager local email tasks and Redis-backed Celery tasks in Docker
 - Structured API error envelopes with request IDs
 - Throttled public intake, tracking OTP request/verification, contact, and staff login
-- Django test suite covering tracking OTP lifecycle, rate limiting, permissions, production settings validation, workflow, and PostgreSQL assignment concurrency
+- Django test suite covering tracking OTP lifecycle, rate limiting, permissions, production settings validation, workflow, executive reporting, CSV privacy, and PostgreSQL assignment concurrency
 
 ## Quick Start with Docker
 
@@ -144,7 +155,7 @@ $env:PYTHONPATH = "backend"
 python backend\manage.py test tests --verbosity 1
 ```
 
-The same suite can be run with pytest from the backend directory. Concurrency tests marked for PostgreSQL run when the test database uses PostgreSQL and are skipped on SQLite; SQLite does not validate `SELECT FOR UPDATE` semantics.
+The same suite can be run with pytest from the backend directory. Concurrency tests marked for PostgreSQL run when the test database uses PostgreSQL and are skipped on SQLite; SQLite does not validate `SELECT FOR UPDATE` semantics. Executive reporting tests are in `backend/tests/test_executive.py` and cover role restrictions, paid-invoice revenue, quote separation, retention, cycle times, filtering, timezone boundaries, CSV privacy, and export auditing.
 
 Use `--debug-mode` only as a local workaround if expected test error logging crashes your Python/Django combination. It is not required by the declared dependencies or Docker images.
 
@@ -192,6 +203,19 @@ The production build prepares a self-contained `.next/standalone` server and cop
 
 Workflow transitions are guarded on the server. The browser does not write status directly.
 
+### Executive access
+
+Administrators can open `/admin/executive`. To create a dedicated executive
+account, run from `backend`:
+
+```powershell
+.venv\Scripts\python.exe manage.py shell -c "from apps.accounts.models import User; User.objects.create_user(email='executive@example.com', password='<strong-password>', first_name='Executive', last_name='User', role=User.Role.EXECUTIVE, is_staff=True)"
+```
+
+The executive role can access only the executive dashboard, report, and CSV
+export APIs. It cannot use operations endpoints. Administrators retain access
+to both workspaces.
+
 ## Main API Routes
 
 | Route | Access | Purpose |
@@ -209,6 +233,9 @@ Workflow transitions are guarded on the server. The browser does not write statu
 | `/api/v1/admin/vehicles/` | Operations staff | Fleet CRUD and availability |
 | `/api/v1/admin/drivers/` | Operations staff | Driver CRUD and availability |
 | `/api/v1/admin/notifications/` | Operations staff | Notification list and read actions |
+| `GET /api/v1/admin/executive/dashboard/` | Executive or admin | Executive metrics, comparisons, signals, and data quality |
+| `GET /api/v1/admin/executive/report/` | Executive or admin | Paginated request-level executive report |
+| `GET /api/v1/admin/executive/report/export/` | Executive or admin | Audited CSV summary and detailed report |
 
 Full interactive documentation is available at `/api/docs/`.
 
@@ -330,6 +357,7 @@ frontend/
   lib/                  API clients, types, fallbacks, and utilities
   public/               Local images and fonts
 docs/                   Architecture notes
+CEO_DASHBOARD.md        Executive metric definitions, limitations, and setup
 docker-compose.yml      Development stack with published local ports
 docker-compose.prod.yml Production stack; only the frontend is published
 production.env.example  Production environment template

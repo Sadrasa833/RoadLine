@@ -105,6 +105,8 @@ async function forward(
   const responseHeaders = new Headers({ "Cache-Control": "no-store" });
   const contentType = backendResponse.headers.get("content-type");
   if (contentType) responseHeaders.set("Content-Type", contentType);
+  const disposition = backendResponse.headers.get("content-disposition");
+  if (disposition) responseHeaders.set("Content-Disposition", disposition);
 
   return new Response(responseBody, {
     status: backendResponse.status,

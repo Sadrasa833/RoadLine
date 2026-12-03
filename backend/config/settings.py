@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     "apps.content",
     "apps.requests",
     "apps.notifications",
+    "apps.executive",
 ]
 
 MIDDLEWARE = [

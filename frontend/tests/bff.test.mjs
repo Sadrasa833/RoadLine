@@ -32,12 +32,14 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SITE_URL = SITE;
   delete process.env.NODE_ENV;
   delete process.env.COOKIE_SECURE;
+  delete process.env.BFF_ALLOW_INSECURE_LOCALHOST;
 });
 
 after(() => {
   delete process.env.NEXT_PUBLIC_SITE_URL;
   delete process.env.NODE_ENV;
   delete process.env.COOKIE_SECURE;
+  delete process.env.BFF_ALLOW_INSECURE_LOCALHOST;
 });
 
 test("accepts a same-origin POST", () => {
@@ -245,6 +247,49 @@ test("fails closed when a production site URL is not HTTPS", () => {
   } finally {
     process.env.NEXT_PUBLIC_SITE_URL = SITE;
     delete process.env.NODE_ENV;
+  }
+});
+
+test("allows explicit insecure localhost for Docker development builds", () => {
+  process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+  process.env.NODE_ENV = "production";
+  process.env.BFF_ALLOW_INSECURE_LOCALHOST = "true";
+  try {
+    const local = new Request("http://localhost:3000/api/auth/login", {
+      method: "POST",
+      headers: {
+        origin: "http://localhost:3000",
+        "sec-fetch-site": "same-origin",
+      },
+    });
+    assert.equal(isSameOrigin(local), true);
+    assert.equal(secureCookies(), false);
+    assert.equal(backendRequestHeaders().get("x-forwarded-proto"), null);
+  } finally {
+    delete process.env.NODE_ENV;
+    delete process.env.BFF_ALLOW_INSECURE_LOCALHOST;
+    process.env.NEXT_PUBLIC_SITE_URL = SITE;
+  }
+});
+
+test("does not allow the insecure localhost override for public hosts", () => {
+  process.env.NEXT_PUBLIC_SITE_URL = "http://roadline.example";
+  process.env.NODE_ENV = "production";
+  process.env.BFF_ALLOW_INSECURE_LOCALHOST = "true";
+  try {
+    const publicHost = new Request("http://roadline.example/api/auth/login", {
+      method: "POST",
+      headers: {
+        origin: "http://roadline.example",
+        "sec-fetch-site": "same-origin",
+      },
+    });
+    assert.equal(isSameOrigin(publicHost), false);
+    assert.equal(secureCookies(), true);
+  } finally {
+    delete process.env.NODE_ENV;
+    delete process.env.BFF_ALLOW_INSECURE_LOCALHOST;
+    process.env.NEXT_PUBLIC_SITE_URL = SITE;
   }
 });
 

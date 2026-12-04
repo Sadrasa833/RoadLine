@@ -235,7 +235,7 @@ def export_report_csv(params) -> HttpResponse:
     for row in dashboard["financial"]["revenue_by_city"]:
         writer.writerow(
             [
-                row["city"],
+                _csv_safe(row["city"]),
                 row["revenue"],
                 row["share"],
                 row["invoices"],
@@ -267,14 +267,14 @@ def export_report_csv(params) -> HttpResponse:
     for row in serializer.data:
         writer.writerow(
             [
-                row["reference"],
+                _csv_safe(row["reference"]),
                 row["created_at"],
                 row["scheduled_date"] or "",
                 row["completed_at"] or "",
                 row["status"],
-                row["service"],
+                _csv_safe(row["service"]),
                 row["category_label"],
-                row["pickup_city"],
+                _csv_safe(row["pickup_city"]),
                 row["final_price"] or "",
                 row["currency"],
                 row["paid_total"],

@@ -12,7 +12,31 @@ export const API_BASE = (
   "http://127.0.0.1:8000/api/v1"
 ).replace(/\/$/, "");
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+function allowsInsecureLocalhost(url: URL): boolean {
+  const override = process.env.BFF_ALLOW_INSECURE_LOCALHOST
+    ?.trim()
+    .toLowerCase();
+  return (
+    (override === "true" || override === "1") &&
+    url.protocol === "http:" &&
+    LOCAL_HOSTS.has(url.hostname)
+  );
+}
+
+function hasInsecureLocalhostOverride(): boolean {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!configured) return false;
+  try {
+    return allowsInsecureLocalhost(new URL(configured));
+  } catch {
+    return false;
+  }
+}
+
 export function secureCookies(): boolean {
+  if (hasInsecureLocalhostOverride()) return false;
   if (process.env.NODE_ENV === "production") return true;
   const override = process.env.COOKIE_SECURE?.trim().toLowerCase();
   if (override === "true" || override === "1") return true;
@@ -27,9 +51,10 @@ export function backendRequestHeaders(
   const headers = new Headers(extra);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
   if (
-    process.env.NODE_ENV === "production" ||
-    siteUrl.startsWith("https://") ||
-    secureCookies()
+    !hasInsecureLocalhostOverride() &&
+    (process.env.NODE_ENV === "production" ||
+      siteUrl.startsWith("https://") ||
+      secureCookies())
   ) {
     // Django runs with SECURE_SSL_REDIRECT in production. The Next.js server
     // reaches Django over the private network, so it must forward the original
@@ -129,7 +154,11 @@ function expectedOrigin(request: Request): string | null {
   if (configured) {
     try {
       const url = new URL(configured);
-      if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
+      if (
+        process.env.NODE_ENV === "production" &&
+        url.protocol !== "https:" &&
+        !allowsInsecureLocalhost(url)
+      ) {
         return null;
       }
       return url.origin;

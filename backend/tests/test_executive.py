@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
@@ -447,6 +449,27 @@ class ExecutiveDashboardTests(TestCase):
                 action=ExecutiveAuditEvent.Action.REPORT_EXPORT,
             ).exists()
         )
+
+    def test_csv_export_neutralizes_formula_cells(self):
+        ServiceRequest.objects.filter(pk=self.request_two.pk).update(
+            pickup_city="=1+1"
+        )
+        Service.objects.filter(pk=self.service_towing.pk).update(title="+1+1")
+        self.authenticate(self.executive)
+
+        export = self.client.get(
+            "/api/v1/admin/executive/report/export/?preset=30d"
+        )
+        self.assertEqual(export.status_code, 200, export.content)
+        cells = [
+            cell
+            for row in csv.reader(io.StringIO(export.content.decode()))
+            for cell in row
+        ]
+        self.assertIn("'=1+1", cells)
+        self.assertIn("'+1+1", cells)
+        self.assertNotIn("=1+1", cells)
+        self.assertNotIn("+1+1", cells)
 
     def test_empty_period_returns_zeroed_metrics_without_fabrication(self):
         self.authenticate(self.executive)

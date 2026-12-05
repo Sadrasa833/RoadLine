@@ -88,7 +88,6 @@ class ServiceDetailSerializer(serializers.ModelSerializer):
         ).data
 
     def get_faqs(self, obj):
-        from apps.content.models import Faq
 
         faqs = obj.faqs.filter(is_published=True).order_by("sort_order")[:8]
         return [

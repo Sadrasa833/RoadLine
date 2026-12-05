@@ -16,7 +16,7 @@ from apps.common.throttling import (
     TrackingOtpReferenceThrottle,
     TrackingVerifyReferenceThrottle,
 )
-from apps.customers.models import Customer
+from apps.customers.services import get_or_create_customer
 from apps.drivers.models import Driver
 from apps.fleet.models import Vehicle
 from apps.notifications.models import Notification
@@ -82,7 +82,12 @@ class ServiceRequestCreateView(APIView):
         validated_data.pop("company_website", None)
         validated_data["source"] = "website"
         validated_data.setdefault("consent_policy_version", "2026-01")
-        validated_data["customer_email"] = validated_data["customer_email"].lower()
+        validated_data["customer_email"] = validated_data[
+            "customer_email"
+        ].strip().lower()
+        validated_data["customer_phone"] = validated_data[
+            "customer_phone"
+        ].strip()
         validated_data["priority"] = (
             ServiceRequest.Priority.HIGH
             if validated_data.get("request_type") == ServiceRequest.RequestType.IMMEDIATE
@@ -94,24 +99,20 @@ class ServiceRequestCreateView(APIView):
 
         try:
             with transaction.atomic():
-                customer = (
-                    Customer.objects.filter(
-                        email__iexact=validated_data["customer_email"],
-                        phone=validated_data["customer_phone"],
-                    ).first()
+                customer, _ = get_or_create_customer(
+                    name=validated_data["customer_name"],
+                    email=validated_data["customer_email"],
+                    phone=validated_data["customer_phone"],
                 )
-                if customer is None:
-                    customer = Customer.objects.create(
-                        name=validated_data["customer_name"],
-                        email=validated_data["customer_email"],
-                        phone=validated_data["customer_phone"],
-                    )
                 request_obj = create_service_request(
                     service=service,
                     validated_data=validated_data,
                     customer=customer,
                 )
         except IntegrityError:
+            # Only the idempotency token justifies converting an IntegrityError
+            # into a replay response. Any other constraint failure is a real
+            # server error and must surface instead of pretending success.
             if client_request_id:
                 existing = ServiceRequest.objects.filter(
                     client_request_id=client_request_id

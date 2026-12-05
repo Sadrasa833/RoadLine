@@ -3,8 +3,11 @@ import test, { after, beforeEach } from "node:test";
 
 import {
   backendRequestHeaders,
+  bffMaxBodyBytes,
   clearSessionCookies,
+  DEFAULT_BFF_MAX_BODY_BYTES,
   isSameOrigin,
+  readLimitedBody,
   secureCookies,
   setSessionCookies,
 } from "../lib/bff.ts";
@@ -340,4 +343,89 @@ test("does not force HTTPS scheme for local HTTP development", () => {
     process.env.NEXT_PUBLIC_SITE_URL = SITE;
     delete process.env.NODE_ENV;
   }
+});
+
+test("accepts normal and empty request bodies within the limit", async () => {
+  const normal = new Request(`${SITE}/api/admin/requests/`, {
+    method: "POST",
+    body: JSON.stringify({ note: "dispatch" }),
+    headers: { "content-length": "20" },
+  });
+  const result = await readLimitedBody(normal, 1024);
+  assert.equal(result.ok, true);
+  assert.equal(new TextDecoder().decode(result.body), '{"note":"dispatch"}');
+
+  const empty = await readLimitedBody(
+    new Request(`${SITE}/api/admin/requests/`, { method: "POST" }),
+    1024,
+  );
+  assert.equal(empty.ok, true);
+  assert.equal(empty.body.byteLength, 0);
+});
+
+test("rejects a declared oversized body before reading it", async () => {
+  const request = new Request(`${SITE}/api/admin/requests/`, {
+    method: "POST",
+    body: "small",
+    headers: { "content-length": "9999" },
+  });
+  const result = await readLimitedBody(request, 1024);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "too_large");
+});
+
+test("rejects an oversized stream even when Content-Length is misleading", async () => {
+  const request = new Request(`${SITE}/api/admin/requests/`, {
+    method: "POST",
+    body: new Uint8Array(4096),
+    headers: { "content-length": "1" },
+  });
+  const result = await readLimitedBody(request, 1024);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "too_large");
+});
+
+test("treats malformed Content-Length headers as unknown and applies the stream cap", async () => {
+  for (const value of ["not-a-number", "-1", "1, 2", "99999999999999999999"]) {
+    const request = new Request(`${SITE}/api/admin/requests/`, {
+      method: "POST",
+      body: "ok",
+      headers: { "content-length": value },
+    });
+    const result = await readLimitedBody(request, 1024);
+    assert.equal(result.ok, true, value);
+  }
+});
+
+test("reports an unreadable body without buffering it", async () => {
+  const failing = new ReadableStream({
+    start(controller) {
+      controller.error(new Error("stream failed"));
+    },
+  });
+  const request = new Request(`${SITE}/api/admin/requests/`, {
+    method: "POST",
+    body: failing,
+    duplex: "half",
+  });
+  const result = await readLimitedBody(request, 1024);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "read_error");
+});
+
+test("reads the configured body limit safely", () => {
+  delete process.env.BFF_MAX_REQUEST_BYTES;
+  assert.equal(bffMaxBodyBytes(), DEFAULT_BFF_MAX_BODY_BYTES);
+
+  process.env.BFF_MAX_REQUEST_BYTES = "2048";
+  assert.equal(bffMaxBodyBytes(), 2048);
+
+  for (const invalid of ["0", "-5", "2.5", "abc"]) {
+    process.env.BFF_MAX_REQUEST_BYTES = invalid;
+    assert.equal(bffMaxBodyBytes(), DEFAULT_BFF_MAX_BODY_BYTES, invalid);
+  }
+
+  process.env.BFF_MAX_REQUEST_BYTES = String(100 * 1024 * 1024);
+  assert.equal(bffMaxBodyBytes(), 50 * 1024 * 1024);
+  delete process.env.BFF_MAX_REQUEST_BYTES;
 });

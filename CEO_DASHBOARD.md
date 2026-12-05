@@ -44,8 +44,11 @@ Comparison periods:
 - Year to date compares with the same date span in the previous year.
 - Custom ranges compare with the immediately preceding equal-length span.
 
-Optional filters are service slug and pickup city. Filters apply consistently
-to request, invoice, customer, fleet, and driver sections.
+Optional filters are service slug and pickup city. Filters apply to request,
+invoice, customer, and job-count metrics. Fleet and driver availability are
+company-wide snapshots of all active records; filters only change their job
+counts. The API labels these sections with `availability_scope=company_wide`
+and a note, and the dashboard displays that note.
 
 ## Metric definitions
 
@@ -61,9 +64,9 @@ as a data-quality warning.
 | Average order value | Collected revenue divided by paid invoice count. Null when there are no paid invoices. |
 | Completed job value | Sum of `ServiceRequest.final_price` for requests completed in the period, CAD only. This is recorded job value, not collected cash. |
 | Average completed job value | Completed job value divided by completed jobs that have a CAD final price. |
-| Outstanding receivables | Issued or paid invoices that were issued on or before the period end and not paid by that date, excluding drafts and void invoices. |
-| Overdue receivables | Outstanding invoices with a due date before the period end. |
-| Invoice aging | Outstanding invoice totals grouped into not due, 1-30, 31-60, 61-90, and 90+ days overdue. |
+| Outstanding receivables | Open issued CAD invoices issued on or before the snapshot and not paid by that date. Draft and void invoices are excluded, as are PAID invoices missing `paid_on`. A PAID invoice with a `paid_on` after a historical snapshot was still outstanding at that snapshot. |
+| Overdue receivables | Outstanding invoices with a due date before the snapshot. A due date equal to the snapshot is not overdue. |
+| Invoice aging | Outstanding invoice totals at period end: not due (no due date or due on/after period end), 1-30, 31-60, 61-90 days past due, and over 90 days (91+). PAID invoices missing `paid_on` are excluded. |
 | Accepted quote value | Latest accepted quote per request created in the period, CAD only. |
 | Open quote value | Latest sent quote on currently open requests, CAD only. |
 | Estimated open pipeline | Sum of `estimated_price` on currently open CAD requests. |
@@ -73,8 +76,11 @@ Quotes, estimates, invoice drafts, and outstanding amounts are never included
 in collected revenue. Completed job value is never described as cash.
 
 Invoice payments are represented by invoice status and `paid_on`; there is no
-partial-payment ledger. A PAID invoice contributes its full total, and an ISSUED
-invoice contributes its full total to outstanding receivables.
+partial-payment ledger. A PAID invoice contributes its full total to collected
+revenue when `paid_on` falls in the period, and an ISSUED invoice contributes
+its full total to outstanding receivables. A PAID invoice with no `paid_on`
+date is excluded from both receivables and period revenue; it is counted in
+coverage and surfaced as a `missing_paid_on` warning.
 
 ### Operations
 
@@ -152,15 +158,18 @@ CSV exports contain a summary, revenue mix, aging buckets, and detailed request
 rows. They exclude customer names, email addresses, phone numbers, and internal
 notes. Exports are limited to 10,000 rows. Each export writes an
 `ExecutiveAuditEvent` with the actor, client IP, period, filters, basis, status,
-and row count.
+and row count. If the audit event cannot be persisted, the export fails closed
+with `503 AUDIT_UNAVAILABLE` and no CSV is returned.
 
 ## Caching
 
 The dashboard does not add a separate cache layer. Current queries use indexed
 invoice/status fields and request timestamps, and the dashboard must reflect
-permission-scoped, up-to-date operational data. Add targeted short-lived caching
-only after profiling real production query volume; any cache must include the
-user's role and filter/period dimensions in its key.
+permission-scoped, up-to-date operational data. Invoice aging is computed with
+one database aggregate using filtered `Count`/`Sum` expressions rather than
+loading invoice rows into Python. Add targeted short-lived caching only after
+profiling real production query volume; any cache must include the user's role
+and filter/period dimensions in its key.
 
 ## Verification
 

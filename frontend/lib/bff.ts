@@ -12,6 +12,75 @@ export const API_BASE = (
   "http://127.0.0.1:8000/api/v1"
 ).replace(/\/$/, "");
 
+export const DEFAULT_BFF_MAX_BODY_BYTES = 5 * 1024 * 1024;
+const BFF_MAX_BODY_CEILING = 50 * 1024 * 1024;
+
+export function bffMaxBodyBytes(): number {
+  const configured = process.env.BFF_MAX_REQUEST_BYTES?.trim();
+  if (!configured) return DEFAULT_BFF_MAX_BODY_BYTES;
+  const parsed = Number(configured);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return DEFAULT_BFF_MAX_BODY_BYTES;
+  }
+  return Math.min(parsed, BFF_MAX_BODY_CEILING);
+}
+
+function declaredContentLength(request: Request): number | null {
+  const header = request.headers.get("content-length");
+  if (!header) return null;
+  const value = header.trim();
+  if (!/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0) return null;
+  return parsed;
+}
+
+export type LimitedBodyResult =
+  | { ok: true; body: Uint8Array<ArrayBuffer> }
+  | { ok: false; reason: "too_large" | "read_error" };
+
+export async function readLimitedBody(
+  request: Request,
+  maxBytes: number,
+): Promise<LimitedBodyResult> {
+  const declared = declaredContentLength(request);
+  if (declared !== null && declared > maxBytes) {
+    return { ok: false, reason: "too_large" };
+  }
+
+  if (!request.body) {
+    return { ok: true, body: new Uint8Array() };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, reason: "too_large" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    return { ok: false, reason: "read_error" };
+  }
+
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, body };
+}
+
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function allowsInsecureLocalhost(url: URL): boolean {

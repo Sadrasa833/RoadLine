@@ -23,6 +23,7 @@ x-backend-environment: &backend-environment
   POSTGRES_HOST: db
   POSTGRES_PORT: "5432"
   DB_CONN_MAX_AGE: ${DB_CONN_MAX_AGE:-60}
+  DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-3}
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS must list the public https origin}
   CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?CSRF_TRUSTED_ORIGINS must list the public https origin}
   FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL must be the public https site URL}
@@ -31,6 +32,9 @@ x-backend-environment: &backend-environment
   CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/1}
   CELERY_TASK_ALWAYS_EAGER: "False"
   CELERY_TASK_EAGER_PROPAGATES: "False"
+  HEALTH_CHECK_CELERY: ${HEALTH_CHECK_CELERY:-True}
+  HEALTH_CELERY_TIMEOUT_SECONDS: ${HEALTH_CELERY_TIMEOUT_SECONDS:-1.0}
+  LOGOUT_RATE: ${LOGOUT_RATE:-30/min}
   DJANGO_EMAIL_BACKEND: ${DJANGO_EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
   EMAIL_HOST: ${EMAIL_HOST:-}
   EMAIL_PORT: ${EMAIL_PORT:-587}
@@ -121,7 +125,7 @@ services:
           import os, urllib.request;
           host = os.environ.get("DJANGO_ALLOWED_HOSTS", "backend").split(",")[0].strip();
           request = urllib.request.Request(
-          "http://127.0.0.1:8000/api/v1/health/",
+          "http://127.0.0.1:8000/api/v1/health/live/",
           headers={"Host": host, "X-Forwarded-Proto": "https"});
           urllib.request.urlopen(request, timeout=3)
       interval: 10s
@@ -147,6 +151,12 @@ services:
         condition: service_healthy
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "celery", "-A", "config", "inspect", "ping", "--timeout", "5"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   frontend:
     build:
@@ -165,6 +175,7 @@ services:
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?NEXT_PUBLIC_SITE_URL must be the public https site URL}
       NEXT_PUBLIC_DEMO_MODE: "false"
       COOKIE_SECURE: "true"
+      BFF_MAX_REQUEST_BYTES: ${BFF_MAX_REQUEST_BYTES:-5242880}
     ports:
       # Bind to loopback so the public can only reach Next.js through the
       # TLS-terminating reverse proxy on the Docker host.

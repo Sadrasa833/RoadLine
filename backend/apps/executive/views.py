@@ -6,6 +6,7 @@ import logging
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -18,6 +19,13 @@ from .reports import export_report_csv, report_parameters, report_queryset
 from .serializers import ExecutiveReportRowSerializer
 
 logger = logging.getLogger(__name__)
+
+
+class AuditPersistenceUnavailable(APIException):
+    status_code = 503
+    default_detail = "Report export is temporarily unavailable."
+    default_code = "AUDIT_UNAVAILABLE"
+
 
 PERIOD_PARAMETERS = [
     OpenApiParameter(
@@ -145,6 +153,7 @@ class ExecutiveReportExportView(APIView):
                     "row_count": int(row_count),
                 },
             )
-        except Exception:
+        except Exception as exc:
             logger.exception("Unable to write executive export audit event")
+            raise AuditPersistenceUnavailable() from exc
         return response

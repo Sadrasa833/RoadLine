@@ -2,6 +2,7 @@ import csv
 import io
 from datetime import datetime, time, timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -360,6 +361,137 @@ class ExecutiveDashboardTests(TestCase):
         self.assertEqual(data["customers"]["retention_rate"], 100.0)
         self.assertEqual(data["customers"]["top_customers"][0]["revenue"], "180.00")
 
+    def test_awaiting_driver_excludes_confirmed_jobs_with_a_driver(self):
+        self.make_request(
+            service=self.service_towing,
+            customer=self.customer_two,
+            status=ServiceRequest.Status.CONFIRMED,
+            created_offset=-5,
+            city="Toronto",
+            driver=self.driver,
+            vehicle=self.vehicle,
+        )
+        self.authenticate(self.executive)
+        response = self.client.get(
+            "/api/v1/admin/executive/dashboard/?preset=30d"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+
+        self.assertEqual(data["operations"]["awaiting_driver_assignment"], 1)
+        self.assertEqual(
+            data["operations"]["at_risk"]["unassigned_over_24h"]["count"], 1
+        )
+
+    def test_paid_invoice_without_paid_date_is_not_a_receivable(self):
+        Invoice.objects.create(
+            number="EXEC-MISSING-PAID-DATE",
+            request=self.request_two,
+            billing_name="Jamie Chen",
+            billing_email="billing-jamie@example.com",
+            subtotal=Decimal("25.00"),
+            total=Decimal("25.00"),
+            status=Invoice.Status.PAID,
+            issued_on=self.today - timedelta(days=10),
+            due_on=self.today - timedelta(days=5),
+            paid_on=None,
+        )
+        self.authenticate(self.executive)
+        response = self.client.get(
+            "/api/v1/admin/executive/dashboard/?preset=30d"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+
+        self.assertEqual(data["financial"]["outstanding"]["total"], "50.00")
+        self.assertEqual(data["financial"]["outstanding"]["count"], 1)
+        self.assertEqual(
+            data["data_quality"]["coverage"]["paid_invoices_missing_paid_date"],
+            1,
+        )
+        warning = next(
+            item
+            for item in data["data_quality"]["warnings"]
+            if item["code"] == "missing_paid_on"
+        )
+        self.assertIn("excluded from receivables", warning["message"])
+
+    def test_historical_receivables_include_invoices_paid_after_snapshot(self):
+        Invoice.objects.create(
+            number="EXEC-LATE-PAYMENT",
+            request=self.request_two,
+            billing_name="Jamie Chen",
+            billing_email="billing-jamie@example.com",
+            subtotal=Decimal("25.00"),
+            total=Decimal("25.00"),
+            status=Invoice.Status.PAID,
+            issued_on=self.today - timedelta(days=60),
+            due_on=self.today - timedelta(days=40),
+            paid_on=self.today - timedelta(days=5),
+        )
+        self.authenticate(self.executive)
+        response = self.client.get(
+            "/api/v1/admin/executive/dashboard/?preset=30d"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+
+        self.assertEqual(data["financial"]["outstanding"]["total"], "50.00")
+        self.assertEqual(
+            data["financial"]["previous_outstanding"]["total"], "25.00"
+        )
+        self.assertEqual(
+            data["financial"]["previous_outstanding"]["overdue_total"], "25.00"
+        )
+
+    def test_invoice_aging_bucket_boundaries_are_explicit(self):
+        for index, due_offset in enumerate(
+            [None, 0, -1, -30, -31, -60, -61, -90, -91]
+        ):
+            Invoice.objects.create(
+                number=f"EXEC-AGE-{index}",
+                request=self.request_two,
+                billing_name="Jamie Chen",
+                billing_email="billing-jamie@example.com",
+                subtotal=Decimal("10.00"),
+                total=Decimal("10.00"),
+                status=Invoice.Status.ISSUED,
+                issued_on=self.today - timedelta(days=120),
+                due_on=(
+                    self.today + timedelta(days=due_offset)
+                    if due_offset is not None
+                    else None
+                ),
+            )
+        self.authenticate(self.executive)
+        response = self.client.get(
+            "/api/v1/admin/executive/dashboard/?preset=30d"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        aging = {
+            row["label"]: (row["count"], row["total"])
+            for row in response.json()["financial"]["invoice_aging"]
+        }
+
+        self.assertEqual(aging["Not due / no due date"], (2, "20.00"))
+        self.assertEqual(aging["1-30 days overdue"], (3, "70.00"))
+        self.assertEqual(aging["31-60 days overdue"], (2, "20.00"))
+        self.assertEqual(aging["61-90 days overdue"], (2, "20.00"))
+        self.assertEqual(aging["Over 90 days overdue"], (1, "10.00"))
+
+    def test_availability_snapshot_scope_is_labelled(self):
+        self.authenticate(self.executive)
+        response = self.client.get(
+            "/api/v1/admin/executive/dashboard/?preset=30d"
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+
+        self.assertEqual(data["fleet"]["availability_scope"], "company_wide")
+        self.assertIn("all active vehicles", data["fleet"]["availability_note"])
+        self.assertEqual(data["drivers"]["availability_scope"], "company_wide")
+        self.assertIn("all active drivers", data["drivers"]["availability_note"])
+
     def test_custom_range_and_service_filter_are_applied(self):
         self.authenticate(self.executive)
         start = (self.today - timedelta(days=4)).isoformat()
@@ -447,6 +579,27 @@ class ExecutiveDashboardTests(TestCase):
             ExecutiveAuditEvent.objects.filter(
                 actor=self.executive,
                 action=ExecutiveAuditEvent.Action.REPORT_EXPORT,
+            ).exists()
+        )
+
+    def test_export_fails_closed_when_audit_persistence_fails(self):
+        self.authenticate(self.executive)
+        with patch.object(
+            ExecutiveAuditEvent.objects,
+            "create",
+            side_effect=RuntimeError("audit store unavailable"),
+        ):
+            export = self.client.get(
+                "/api/v1/admin/executive/report/export/?preset=30d"
+            )
+
+        self.assertEqual(export.status_code, 503, export.content)
+        self.assertEqual(export["Content-Type"], "application/json")
+        self.assertNotIn("Content-Disposition", export)
+        self.assertEqual(export.json()["error"]["code"], "AUDIT_UNAVAILABLE")
+        self.assertFalse(
+            ExecutiveAuditEvent.objects.filter(
+                action=ExecutiveAuditEvent.Action.REPORT_EXPORT
             ).exists()
         )
 

@@ -510,6 +510,8 @@ export type ExecutiveDashboard = {
   fleet: {
     total_active: number;
     availability: Record<string, number>;
+    availability_scope: "company_wide";
+    availability_note: string;
     utilization_rate: number | null;
     jobs_completed_in_period: number;
     completed_jobs_with_vehicle: number;
@@ -524,6 +526,8 @@ export type ExecutiveDashboard = {
   drivers: {
     active_drivers: number;
     availability: Record<string, number>;
+    availability_scope: "company_wide";
+    availability_note: string;
     utilization_rate: number | null;
     jobs_completed_in_period: number;
     completed_jobs_with_driver: number;
@@ -549,6 +553,8 @@ export type ExecutiveDashboard = {
   data_quality: {
     revenue_source: string;
     completed_job_value_source: string;
+    receivables_source: string;
+    invoice_aging_basis: string;
     as_of: string;
     coverage: {
       completed_jobs: number;

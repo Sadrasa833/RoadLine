@@ -6,8 +6,10 @@ import {
   API_BASE,
   apiError,
   backendRequestHeaders,
+  bffMaxBodyBytes,
   clearSessionCookies,
   isSameOrigin,
+  readLimitedBody,
   refreshSession,
 } from "@/lib/bff";
 
@@ -36,11 +38,21 @@ async function forward(
     { Accept: "application/json" },
     request,
   );
-  let body: string | undefined;
+  let body: Uint8Array<ArrayBuffer> | undefined;
   if (!["GET", "HEAD"].includes(request.method)) {
-    const raw = await request.text();
-    if (raw) {
-      body = raw;
+    const result = await readLimitedBody(request, bffMaxBodyBytes());
+    if (!result.ok) {
+      if (result.reason === "too_large") {
+        return apiError(
+          413,
+          "The request body is too large.",
+          "PAYLOAD_TOO_LARGE",
+        );
+      }
+      return apiError(400, "Unable to read the request body.", "INVALID_BODY");
+    }
+    if (result.body.byteLength) {
+      body = result.body;
       headers.set(
         "Content-Type",
         request.headers.get("content-type") || "application/json",
@@ -99,9 +111,7 @@ async function forward(
   }
 
   const responseBody =
-    backendResponse.status === 204
-      ? null
-      : await backendResponse.arrayBuffer();
+    backendResponse.status === 204 ? null : backendResponse.body;
   const responseHeaders = new Headers({ "Cache-Control": "no-store" });
   const contentType = backendResponse.headers.get("content-type");
   if (contentType) responseHeaders.set("Content-Type", contentType);

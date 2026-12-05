@@ -8,7 +8,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from apps.notifications.models import Notification
 from apps.notifications.tasks import send_contact_notification
 
-from .models import CompanySettings, ContactMessage, Faq, Testimonial, WebsitePage
+from .models import CompanySettings, Faq, Testimonial, WebsitePage
 from .serializers import (
     CompanySettingsSerializer,
     ContactMessageSerializer,

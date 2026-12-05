@@ -1,15 +1,20 @@
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
+from django.core.cache import cache
 from django.db import close_old_connections, connection, transaction
 from django.test import TransactionTestCase
+from rest_framework.test import APIClient
 
 from apps.common.exceptions import RequestWorkflowError
+from apps.customers.models import Customer
 from apps.drivers.models import Driver
 from apps.fleet.models import Vehicle, VehicleCategory
 from apps.requests.models import RequestStatusHistory, ServiceRequest
 from apps.requests.services import assign_driver_and_vehicle
+from apps.requests.views import ServiceRequestCreateView
 from apps.services.models import Service
 
 
@@ -224,3 +229,102 @@ class AssignmentConcurrencyTests(TransactionTestCase):
             self.vehicle_one.availability, Vehicle.Availability.MAINTENANCE
         )
         self.assertEqual(RequestStatusHistory.objects.count(), history_before)
+
+
+@unittest.skipUnless(
+    connection.vendor == "postgresql",
+    "Concurrent customer identity semantics require PostgreSQL.",
+)
+class CustomerIdentityConcurrencyTests(TransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.service = Service.objects.create(
+            title="Customer Identity Towing",
+            slug="customer-identity-towing",
+            summary="Test service",
+            description="Test service",
+        )
+
+    def payload(self, client_request_id):
+        return {
+            "service_slug": self.service.slug,
+            "vehicle_type": "car",
+            "pickup_address": "1 Identity Way",
+            "pickup_city": "Toronto",
+            "destination_unknown": True,
+            "customer_name": "Alex Morgan",
+            "customer_phone": "+1 (416) 555-0198",
+            "customer_email": "Alex.Morgan@Example.com",
+            "request_type": "immediate",
+            "consent": True,
+            "client_request_id": client_request_id,
+        }
+
+    def run_concurrently(self, payloads):
+        barrier = threading.Barrier(len(payloads), timeout=5)
+
+        def worker(payload):
+            close_old_connections()
+            try:
+                barrier.wait()
+                client = APIClient()
+                response = client.post(
+                    "/api/v1/requests/", payload, format="json"
+                )
+                return {
+                    "status": response.status_code,
+                    "body": response.json(),
+                }
+            finally:
+                connection.close()
+                close_old_connections()
+
+        with (
+            patch(
+                "apps.requests.services.send_request_received_emails.delay"
+            ),
+            patch.object(ServiceRequestCreateView, "throttle_classes", []),
+            ThreadPoolExecutor(max_workers=len(payloads)) as executor,
+        ):
+            futures = [
+                executor.submit(worker, payload) for payload in payloads
+            ]
+            return [future.result(timeout=30) for future in futures]
+
+    def test_concurrent_requests_share_one_customer(self):
+        payloads = [
+            self.payload(f"11111111-1111-4111-8111-{index:012d}")
+            for index in range(4)
+        ]
+        results = self.run_concurrently(payloads)
+
+        self.assertEqual(
+            sorted(result["status"] for result in results),
+            [201, 201, 201, 201],
+            results,
+        )
+        self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(ServiceRequest.objects.count(), 4)
+        customer = Customer.objects.get()
+        for request_obj in ServiceRequest.objects.all():
+            self.assertEqual(request_obj.customer_id, customer.pk)
+            self.assertEqual(
+                request_obj.customer_email, "alex.morgan@example.com"
+            )
+
+    def test_concurrent_duplicate_client_token_creates_one_request(self):
+        token = "22222222-2222-4222-8222-222222222222"
+        results = self.run_concurrently([self.payload(token) for _ in range(4)])
+
+        statuses = sorted(result["status"] for result in results)
+        self.assertEqual(statuses[0], 200, results)
+        self.assertEqual(statuses[-1], 201, results)
+        self.assertLessEqual(statuses.count(200), 3)
+        self.assertEqual(ServiceRequest.objects.count(), 1)
+        self.assertEqual(Customer.objects.count(), 1)
+        duplicate_flags = [
+            result["body"].get("duplicate")
+            for result in results
+            if result["status"] == 200
+        ]
+        self.assertTrue(all(duplicate_flags), results)

@@ -79,10 +79,14 @@ class PublicRequestCreateSerializer(serializers.Serializer):
     )
 
     def validate_customer_phone(self, value):
+        value = value.strip()
         digits = "".join(character for character in value if character.isdigit())
         if len(digits) < 7:
             raise serializers.ValidationError("Enter a valid phone number.")
         return value
+
+    def validate_customer_email(self, value):
+        return value.strip().lower()
 
     def validate_vehicle_year(self, value):
         if value and (value < 1900 or value > timezone.now().year + 1):

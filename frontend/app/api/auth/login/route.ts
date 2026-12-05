@@ -5,18 +5,32 @@ import {
   apiError,
   backendRequestHeaders,
   isSameOrigin,
+  readLimitedBody,
   setSessionCookies,
 } from "@/lib/bff";
+
+const MAX_LOGIN_BODY_BYTES = 10_000;
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
     return apiError(403, "This sign-in request was rejected.", "FORBIDDEN");
   }
 
-  const raw = await request.text();
-  if (!raw || raw.length > 10_000) {
+  const limited = await readLimitedBody(request, MAX_LOGIN_BODY_BYTES);
+  if (!limited.ok) {
+    if (limited.reason === "too_large") {
+      return apiError(
+        413,
+        "The sign-in request is too large.",
+        "PAYLOAD_TOO_LARGE",
+      );
+    }
     return apiError(400, "Invalid sign-in request.", "VALIDATION_ERROR");
   }
+  if (!limited.body.byteLength) {
+    return apiError(400, "Invalid sign-in request.", "VALIDATION_ERROR");
+  }
+  const raw = new TextDecoder().decode(limited.body);
 
   let backendResponse: Response;
   try {

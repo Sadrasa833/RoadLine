@@ -4,6 +4,8 @@ A full-stack demonstration platform for towing, roadside assistance, recovery, a
 
 The included company details, reviews, drivers, vehicles, and service content are demonstration data. Replace them and confirm all operational, legal, insurance, and pricing claims before production use.
 
+**Current readiness verdict: READY FOR BETA ONLY.** Code-level gates pass, but Docker runtime, live Redis/Celery, SMTP delivery, CI execution, and staging migration rehearsal remain outstanding. See [`PRODUCTION_READINESS_AUDIT.md`](PRODUCTION_READINESS_AUDIT.md) for evidence and release blockers.
+
 ## Stack
 
 - Frontend: Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4, Lucide icons
@@ -53,8 +55,11 @@ The included company details, reviews, drivers, vehicles, and service content ar
 - Atomic request workflow with status history and driver/vehicle availability handling
 - Eager local email tasks and Redis-backed Celery tasks in Docker
 - Structured API error envelopes with request IDs
-- Throttled public intake, tracking OTP request/verification, contact, and staff login
-- Django test suite covering tracking OTP lifecycle, rate limiting, permissions, production settings validation, workflow, executive reporting, CSV privacy, and PostgreSQL assignment concurrency
+- Throttled public intake, tracking OTP request/verification, contact, staff login, refresh, and logout
+- Concurrency-safe customer identity resolution using normalized email/phone keys and a partial unique constraint
+- Bounded BFF request bodies and fail-closed executive export auditing
+- Separate liveness/readiness probes covering PostgreSQL, shared cache, and optional Celery worker reachability
+- Django test suite covering tracking OTP lifecycle, rate limiting, permissions, production settings validation, workflow, customer identity concurrency, health probes, executive reporting, CSV privacy, and PostgreSQL assignment concurrency
 
 ## Quick Start with Docker
 
@@ -74,7 +79,8 @@ Open:
 - Staff console: http://localhost:3000/admin/login
 - API: http://localhost:8000/api/v1/
 - API docs: http://localhost:8000/api/docs/
-- Health check: http://localhost:8000/api/v1/health/
+- Readiness check: http://localhost:8000/api/v1/health/ready/
+- Liveness check: http://localhost:8000/api/v1/health/live/
 - Django admin: http://localhost:8000/admin/
 
 PostgreSQL is published on host port `5433` to avoid colliding with a local PostgreSQL installation. Container-to-container traffic uses `db:5432`.
@@ -141,6 +147,7 @@ Frontend environment variables:
 | `NEXT_PUBLIC_API_URL` | Browser-facing API base URL, normally `http://127.0.0.1:8000/api/v1` |
 | `API_INTERNAL_URL` | Server-side API URL, normally the same locally and `http://backend:8000/api/v1` in Docker |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public site URL used by metadata and the sitemap |
+| `BFF_MAX_REQUEST_BYTES` | Maximum authenticated BFF request body size in bytes (default 5 MiB, hard ceiling 50 MiB) |
 
 `NEXT_PUBLIC_API_URL` is embedded during the Next.js production build. Rebuild the frontend when the public API domain changes.
 
@@ -155,7 +162,9 @@ $env:PYTHONPATH = "backend"
 python backend\manage.py test tests --verbosity 1
 ```
 
-The same suite can be run with pytest from the backend directory. Concurrency tests marked for PostgreSQL run when the test database uses PostgreSQL and are skipped on SQLite; SQLite does not validate `SELECT FOR UPDATE` semantics. Executive reporting tests are in `backend/tests/test_executive.py` and cover role restrictions, paid-invoice revenue, quote separation, retention, cycle times, filtering, timezone boundaries, CSV privacy, and export auditing.
+The same suite can be run with pytest from the backend directory. Concurrency tests marked for PostgreSQL run when the test database uses PostgreSQL and are skipped on SQLite; SQLite does not validate `SELECT FOR UPDATE` semantics. Executive reporting tests are in `backend/tests/test_executive.py` and cover role restrictions, paid-invoice revenue, quote separation, receivables exclusions, invoice-aging boundaries, retention, cycle times, filtering, timezone boundaries, CSV privacy, and fail-closed export auditing. Health probe tests are in `backend/tests/test_health.py`; logout and refresh behavior is covered in `backend/tests/test_auth.py`.
+
+CI runs the backend suite against PostgreSQL and Redis, plus lint, Django checks, migration drift, frontend lint, TypeScript, BFF tests, and a production build. See `.github/workflows/ci.yml`.
 
 Use `--debug-mode` only as a local workaround if expected test error logging crashes your Python/Django combination. It is not required by the declared dependencies or Docker images.
 
@@ -227,7 +236,7 @@ to both workspaces.
 | `POST /api/v1/contact/` | Public, throttled | Submit a contact message |
 | `POST /api/v1/auth/login/` | Public, throttled | Staff JWT login |
 | `POST /api/v1/auth/refresh/` | Public, throttled | Rotate staff access token |
-| `POST /api/v1/auth/logout/` | Public | Blacklist a refresh token |
+| `POST /api/v1/auth/logout/` | Public, throttled | Blacklist a refresh token |
 | `GET /api/v1/admin/dashboard/` | Operations staff | Operations totals and recent activity |
 | `/api/v1/admin/requests/` | Operations staff | Request list, detail, updates, transitions, assignment, quotes |
 | `/api/v1/admin/vehicles/` | Operations staff | Fleet CRUD and availability |
@@ -305,6 +314,17 @@ Key production environment variables are documented in `production.env.example`.
 | `SECURE_HSTS_INCLUDE_SUBDOMAINS`, `SECURE_HSTS_PRELOAD` | Opt-in only after every subdomain/domain is HTTPS-ready. |
 | `DRF_NUM_PROXIES` | Number of trusted reverse proxies in front of Django. |
 | `COOKIE_SECURE` | Production always forces `true`; local HTTP development may set `false`. |
+| `LOGOUT_RATE` | Logout throttle scope, default `30/min`. |
+| `BFF_MAX_REQUEST_BYTES` | Authenticated BFF request body cap in bytes, default `5242880` (5 MiB). |
+| `HEALTH_CHECK_CELERY`, `HEALTH_CELERY_TIMEOUT_SECONDS` | Readiness worker probe switch and wall-clock bound (defaults `True` and `1.0` in production). |
+
+### Health probes
+
+- `GET /api/v1/health/live/` returns `200 {"status":"ok"}` without touching dependencies. Use it for container liveness.
+- `GET /api/v1/health/ready/` checks PostgreSQL and the shared cache, and optionally pings Celery workers with a bounded timeout. It returns `200` when ready or `503` with per-component status when not.
+- `GET /api/v1/health/` remains an alias of readiness.
+
+Compose uses liveness for the backend container so a transient worker outage does not restart the web process. The worker has its own `celery inspect ping` healthcheck, and readiness reports worker status when `HEALTH_CHECK_CELERY=True`.
 
 Place a TLS-terminating reverse proxy (for example Caddy, nginx, or a managed load balancer) in front of the frontend container. It must:
 

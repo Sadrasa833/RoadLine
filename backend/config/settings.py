@@ -31,7 +31,9 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 def env_rate(name: str, default: str) -> str:
     value = env(name, default).strip()
-    if not re.fullmatch(r"\d+/(second|minute|hour|day)", value):
+    if not re.fullmatch(
+        r"\d+/(s|sec|second|m|min|minute|h|hr|hour|d|day)", value
+    ):
         raise ImproperlyConfigured(
             f"{name} must be a DRF throttle rate such as '5/hour'."
         )
@@ -151,6 +153,9 @@ else:
             "HOST": env("POSTGRES_HOST", "127.0.0.1"),
             "PORT": env("POSTGRES_PORT", "5432"),
             "CONN_MAX_AGE": int(env("DB_CONN_MAX_AGE", "60")),
+            "OPTIONS": {
+                "connect_timeout": int(env("DB_CONNECT_TIMEOUT", "3")),
+            },
         }
     }
 
@@ -234,6 +239,7 @@ REST_FRAMEWORK = {
         ),
         "login": "5/min",
         "refresh": "30/min",
+        "logout": env_rate("LOGOUT_RATE", "30/min"),
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "apps.common.exceptions.api_exception_handler",
@@ -282,6 +288,10 @@ if REDIS_URL:
         "default": {
             "BACKEND": "django.core.cache.backends.redis.RedisCache",
             "LOCATION": REDIS_URL,
+            "OPTIONS": {
+                "socket_timeout": 2,
+                "socket_connect_timeout": 2,
+            },
         }
     }
 elif not DEBUG:
@@ -302,6 +312,17 @@ CELERY_TASK_EAGER_PROPAGATES = env_bool(
 CELERY_TASK_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TIMEZONE = TIME_ZONE
+
+HEALTH_CHECK_CELERY = env_bool(
+    "HEALTH_CHECK_CELERY", not CELERY_TASK_ALWAYS_EAGER
+)
+HEALTH_CELERY_TIMEOUT_SECONDS = float(
+    env("HEALTH_CELERY_TIMEOUT_SECONDS", "1.0")
+)
+if not 0.1 <= HEALTH_CELERY_TIMEOUT_SECONDS <= 5:
+    raise ImproperlyConfigured(
+        "HEALTH_CELERY_TIMEOUT_SECONDS must be between 0.1 and 5 seconds."
+    )
 
 EMAIL_BACKEND = env(
     "DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"

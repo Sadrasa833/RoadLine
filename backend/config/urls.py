@@ -1,13 +1,12 @@
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.db import connection
-from django.http import JsonResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts import urls as auth_urls
+from apps.common.health import liveness, readiness
 from apps.content import urls as content_urls
 from apps.content.views import PublicFaqViewSet, PublicTestimonialViewSet
 from apps.customers.views import AdminCustomerViewSet
@@ -54,21 +53,11 @@ admin_router.register(
 )
 
 
-def health_check(request):
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT 1")
-            cursor.fetchone()
-    except Exception:
-        return JsonResponse(
-            {"status": "unavailable", "database": "unavailable"}, status=503
-        )
-    return JsonResponse({"status": "ok", "database": "ok"})
-
-
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/v1/health/", health_check, name="health"),
+    path("api/v1/health/", readiness, name="health"),
+    path("api/v1/health/live/", liveness, name="health-live"),
+    path("api/v1/health/ready/", readiness, name="health-ready"),
     path("api/v1/auth/", include(auth_urls)),
     path("api/v1/", include(content_urls)),
     path("api/v1/requests/", ServiceRequestCreateView.as_view(), name="request-create"),

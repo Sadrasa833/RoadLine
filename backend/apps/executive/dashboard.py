@@ -217,7 +217,17 @@ def _outstanding_as_of(period: DatePeriod, filters: dict, snapshot: date):
             issued_on__lte=snapshot,
         ),
         filters,
-    ).exclude(status__in=[Invoice.Status.DRAFT, Invoice.Status.VOID])
+    ).exclude(
+        status__in=[
+            Invoice.Status.DRAFT,
+            Invoice.Status.VOID,
+        ]
+    ).exclude(
+        status=Invoice.Status.PAID,
+        paid_on__isnull=True,
+    )
+    # PAID invoices with a paid date after the snapshot were still outstanding
+    # at that historical point in time.
     queryset = queryset.filter(
         Q(paid_on__isnull=True) | Q(paid_on__gt=snapshot)
     )
@@ -234,51 +244,64 @@ def _outstanding_as_of(period: DatePeriod, filters: dict, snapshot: date):
 
 
 def _invoice_aging(period: DatePeriod, filters: dict) -> list[dict]:
-    buckets = [
-        ("Not due / no due date", None),
-        ("1-30 days overdue", 30),
-        ("31-60 days overdue", 60),
-        ("61-90 days overdue", 90),
-        ("90+ days overdue", None),
+    end = period.end
+    bucket_filters = [
+        ("Not due / no due date", Q(due_on__isnull=True) | Q(due_on__gte=end)),
+        (
+            "1-30 days overdue",
+            Q(due_on__lt=end, due_on__gte=end - timedelta(days=30)),
+        ),
+        (
+            "31-60 days overdue",
+            Q(
+                due_on__lt=end - timedelta(days=30),
+                due_on__gte=end - timedelta(days=60),
+            ),
+        ),
+        (
+            "61-90 days overdue",
+            Q(
+                due_on__lt=end - timedelta(days=60),
+                due_on__gte=end - timedelta(days=90),
+            ),
+        ),
+        (
+            "Over 90 days overdue",
+            Q(due_on__lt=end - timedelta(days=90)),
+        ),
     ]
     queryset = apply_invoice_filters(
         Invoice.objects.filter(
             currency=CURRENCY,
             issued_on__isnull=False,
-            issued_on__lte=period.end,
+            issued_on__lte=end,
         ),
         filters,
-    ).exclude(status__in=[Invoice.Status.DRAFT, Invoice.Status.VOID])
-    queryset = queryset.filter(
-        Q(paid_on__isnull=True) | Q(paid_on__gt=period.end)
+    ).exclude(
+        status__in=[
+            Invoice.Status.DRAFT,
+            Invoice.Status.VOID,
+        ]
+    ).exclude(
+        status=Invoice.Status.PAID,
+        paid_on__isnull=True,
     )
-    rows = list(queryset.values("due_on", "total"))
-    totals = {label: {"count": 0, "total": Decimal("0.00")} for label, _ in buckets}
-    for row in rows:
-        due_on = row["due_on"]
-        amount = _decimal(row["total"])
-        if due_on is None or due_on >= period.end:
-            label = buckets[0][0]
-        else:
-            days = (period.end - due_on).days
-            if days <= 30:
-                label = buckets[1][0]
-            elif days <= 60:
-                label = buckets[2][0]
-            elif days <= 90:
-                label = buckets[3][0]
-            else:
-                label = buckets[4][0]
-        totals[label]["count"] += 1
-        totals[label]["total"] += amount
+    queryset = queryset.filter(
+        Q(paid_on__isnull=True) | Q(paid_on__gt=end)
+    )
+    aggregates = {}
+    for key, (_, condition) in enumerate(bucket_filters):
+        aggregates[f"count_{key}"] = Count("id", filter=condition)
+        aggregates[f"total_{key}"] = Sum("total", filter=condition)
+    summary = queryset.aggregate(**aggregates)
     return [
         {
             "label": label,
-            "count": totals[label]["count"],
-            "total": _money(totals[label]["total"]),
+            "count": int(summary[f"count_{key}"] or 0),
+            "total": _money(summary[f"total_{key}"]),
             "key": key,
         }
-        for key, (label, _) in enumerate(buckets)
+        for key, (label, _) in enumerate(bucket_filters)
     ]
 
 
@@ -710,7 +733,10 @@ def build_dashboard(params) -> dict:
         + pipeline_counts[ServiceRequest.Status.PENDING_REVIEW]
     )
     awaiting_confirmation = pipeline_counts[ServiceRequest.Status.QUOTED]
-    awaiting_driver = pipeline_counts[ServiceRequest.Status.CONFIRMED]
+    awaiting_driver = requests_base.filter(
+        status=ServiceRequest.Status.CONFIRMED,
+        assigned_driver__isnull=True,
+    ).count()
 
     overdue_scheduled = (
         requests_base.filter(
@@ -721,7 +747,10 @@ def build_dashboard(params) -> dict:
         .order_by("scheduled_date", "created_at")
     )
     unassigned_confirmed = (
-        requests_base.filter(status=ServiceRequest.Status.CONFIRMED)
+        requests_base.filter(
+            status=ServiceRequest.Status.CONFIRMED,
+            assigned_driver__isnull=True,
+        )
         .annotate(
             confirmed_at=Min(
                 "status_history__created_at",
@@ -1020,8 +1049,8 @@ def build_dashboard(params) -> dict:
                 "code": "missing_paid_on",
                 "message": (
                     f"{paid_missing_date['count']} paid invoice(s) worth "
-                    f"{_money(paid_missing_date['total'])} are missing a paid date "
-                    "and cannot be assigned to a period."
+                    f"{_money(paid_missing_date['total'])} are missing a paid date; "
+                    "they are excluded from receivables and period revenue."
                 ),
             }
         )
@@ -1378,6 +1407,11 @@ def build_dashboard(params) -> dict:
         "fleet": {
             "total_active": total_vehicles,
             "availability": vehicle_availability,
+            "availability_scope": "company_wide",
+            "availability_note": (
+                "Availability and category totals cover all active vehicles. "
+                "Date, service, and vehicle filters apply only to job counts."
+            ),
             "utilization_rate": _rate(on_job_vehicles, total_vehicles),
             "jobs_completed_in_period": completed_current_count,
             "completed_jobs_with_vehicle": current_completed.filter(
@@ -1389,6 +1423,11 @@ def build_dashboard(params) -> dict:
         "drivers": {
             "active_drivers": total_active_drivers,
             "availability": driver_availability,
+            "availability_scope": "company_wide",
+            "availability_note": (
+                "Availability covers all active drivers. Date, service, and "
+                "driver filters apply only to job counts."
+            ),
             "utilization_rate": _rate(on_job_drivers, total_active_drivers),
             "jobs_completed_in_period": completed_current_count,
             "completed_jobs_with_driver": current_completed.filter(
@@ -1430,6 +1469,16 @@ def build_dashboard(params) -> dict:
                 "Completed job value uses final_price on requests completed in "
                 "the selected period. It is recorded job value, not necessarily "
                 "collected cash."
+            ),
+            "receivables_source": (
+                "Outstanding receivables include issued CAD invoices that are "
+                "open at period end. PAID invoices are excluded even when "
+                "paid_on is missing; those appear in coverage and warnings."
+            ),
+            "invoice_aging_basis": (
+                "Aging is measured at period end. Not due means no due date or "
+                "a due date on/after period end; 1-30, 31-60, and 61-90 count "
+                "days past due; over 90 means 91 or more days past due."
             ),
             "as_of": timezone.now().isoformat(),
             "coverage": {

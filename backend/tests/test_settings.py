@@ -35,6 +35,7 @@ class RuntimeSecuritySettingsTests(SimpleTestCase):
             "tracking_verify_reference",
             "login",
             "refresh",
+            "logout",
         ):
             self.assertIn(scope, rates)
             self.assertRegex(rates[scope], r"^\d+/[a-z]+$")

@@ -1257,6 +1257,9 @@ export default function ExecutiveDashboardPage() {
               </div>
             ))}
           </div>
+          <p className="mt-3 text-[0.58rem] leading-4 text-slate-400">
+            {fleet.availability_note}
+          </p>
           <div className="mt-5 border-t border-slate-100 pt-4">
             <p className="text-[0.56rem] font-bold uppercase tracking-[0.12em] text-slate-400">
               Category availability
@@ -1298,6 +1301,9 @@ export default function ExecutiveDashboardPage() {
               </div>
             ))}
           </div>
+          <p className="mt-3 text-[0.58rem] leading-4 text-slate-400">
+            {drivers.availability_note}
+          </p>
           <div className="mt-5 border-t border-slate-100 pt-4">
             <p className="text-[0.56rem] font-bold uppercase tracking-[0.12em] text-slate-400">
               Top completed workload
@@ -1743,6 +1749,8 @@ export default function ExecutiveDashboardPage() {
       <div className="border border-slate-200 bg-white p-4 text-[0.6rem] leading-5 text-slate-400">
         <p>{data.data_quality.revenue_source}</p>
         <p className="mt-1">{data.data_quality.completed_job_value_source}</p>
+        <p className="mt-1">{data.data_quality.receivables_source}</p>
+        <p className="mt-1">{data.data_quality.invoice_aging_basis}</p>
         <p className="mt-1">
           Snapshot generated {formatTimestamp(data.data_quality.as_of)}.
           Dashboard access is protected by staff authentication; CSV exports

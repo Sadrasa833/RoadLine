@@ -281,6 +281,8 @@ class AdminRequestViewSet(
         "priority": ["exact"],
         "request_type": ["exact"],
         "service__slug": ["exact"],
+        "service__category": ["exact"],
+        "service__is_legacy": ["exact"],
         "assigned_driver": ["exact"],
     }
     ordering_fields = ("created_at", "scheduled_date", "reference", "status")

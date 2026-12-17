@@ -5,20 +5,43 @@ from rest_framework import serializers
 
 from apps.drivers.serializers import DriverSummarySerializer
 from apps.fleet.serializers import PublicVehicleSerializer
+from apps.services.catalog import (
+    CATALOG_SLUG_SET,
+    effective_category_key,
+    effective_category_label,
+    validate_request_details,
+)
 from apps.services.models import Service
 
 from .models import Invoice, Quote, RequestStatusHistory, ServiceRequest
 from .reference import mask_email, mask_name, mask_phone
 
 
+def _active_catalog_services():
+    return Service.objects.filter(
+        is_active=True,
+        is_legacy=False,
+        slug__in=CATALOG_SLUG_SET,
+    )
+
+
 class PublicRequestCreateSerializer(serializers.Serializer):
     service_slug = serializers.SlugRelatedField(
         slug_field="slug",
-        queryset=Service.objects.filter(is_active=True),
+        queryset=_active_catalog_services(),
         source="service",
-        error_messages={"does_not_exist": "Choose a valid service."},
+        error_messages={
+            "does_not_exist": (
+                "Choose a valid active service. Legacy services are retained for "
+                "historical records only."
+            )
+        },
     )
-    vehicle_type = serializers.ChoiceField(choices=ServiceRequest.VehicleType.choices)
+    vehicle_type = serializers.ChoiceField(
+        choices=ServiceRequest.VehicleType.choices,
+        required=False,
+        allow_blank=True,
+    )
     vehicle_make = serializers.CharField(max_length=80, required=False, allow_blank=True)
     vehicle_model = serializers.CharField(
         max_length=80, required=False, allow_blank=True
@@ -34,6 +57,7 @@ class PublicRequestCreateSerializer(serializers.Serializer):
     vehicle_details = serializers.CharField(
         max_length=2000, required=False, allow_blank=True
     )
+    service_details = serializers.DictField(required=False, default=dict)
     pickup_address = serializers.CharField(max_length=250)
     pickup_city = serializers.CharField(max_length=100)
     pickup_postal_code = serializers.CharField(
@@ -121,14 +145,22 @@ class PublicRequestCreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {"scheduled_time_window": "Choose a preferred time window."}
                 )
-        if not attrs.get("destination_unknown"):
-            errors = {}
-            if not attrs.get("destination_address"):
-                errors["destination_address"] = "Enter the destination address."
-            if not attrs.get("destination_city"):
-                errors["destination_city"] = "Enter the destination city."
+
+        service = attrs.get("service")
+        if service is not None:
+            cleaned_details, errors = validate_request_details(
+                service.slug,
+                details=attrs.get("service_details") or {},
+                destination_address=attrs.get("destination_address", ""),
+                destination_city=attrs.get("destination_city", ""),
+                destination_unknown=attrs.get("destination_unknown", False),
+                vehicle_type=attrs.get("vehicle_type", ""),
+            )
             if errors:
                 raise serializers.ValidationError(errors)
+            attrs["service_details"] = cleaned_details
+            if not attrs.get("vehicle_type"):
+                attrs["vehicle_type"] = ServiceRequest.VehicleType.OTHER
         return attrs
 
 
@@ -266,6 +298,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
 class AdminRequestListSerializer(serializers.ModelSerializer):
     service = serializers.CharField(source="service.title", read_only=True)
+    service_category = serializers.SerializerMethodField()
+    service_category_label = serializers.SerializerMethodField()
+    service_is_legacy = serializers.SerializerMethodField()
     assigned_driver = serializers.CharField(
         source="assigned_driver.full_name", read_only=True, default=None
     )
@@ -281,6 +316,9 @@ class AdminRequestListSerializer(serializers.ModelSerializer):
             "status",
             "priority",
             "service",
+            "service_category",
+            "service_category_label",
+            "service_is_legacy",
             "request_type",
             "customer_name",
             "customer_phone",
@@ -294,10 +332,28 @@ class AdminRequestListSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    def get_service_category(self, obj):
+        return effective_category_key(obj.service)
+
+    def get_service_category_label(self, obj):
+        return effective_category_label(obj.service)
+
+    def get_service_is_legacy(self, obj):
+        return bool(
+            obj.service
+            and (
+                obj.service.is_legacy
+                or effective_category_key(obj.service) == "legacy"
+            )
+        )
+
 
 class AdminRequestDetailSerializer(serializers.ModelSerializer):
     service = serializers.CharField(source="service.title", read_only=True)
     service_slug = serializers.CharField(source="service.slug", read_only=True)
+    service_category = serializers.SerializerMethodField()
+    service_category_label = serializers.SerializerMethodField()
+    service_is_legacy = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     priority_display = serializers.CharField(
         source="get_priority_display", read_only=True
@@ -325,6 +381,9 @@ class AdminRequestDetailSerializer(serializers.ModelSerializer):
             "updated_at",
             "service",
             "service_slug",
+            "service_category",
+            "service_category_label",
+            "service_is_legacy",
             "timeline",
             "quotes",
             "invoices",
@@ -339,6 +398,21 @@ class AdminRequestDetailSerializer(serializers.ModelSerializer):
             {"value": status, "label": labels[status]}
             for status in available_transitions(obj)
         ]
+
+    def get_service_category(self, obj):
+        return effective_category_key(obj.service)
+
+    def get_service_category_label(self, obj):
+        return effective_category_label(obj.service)
+
+    def get_service_is_legacy(self, obj):
+        return bool(
+            obj.service
+            and (
+                obj.service.is_legacy
+                or effective_category_key(obj.service) == "legacy"
+            )
+        )
 
 
 class AdminRequestUpdateSerializer(serializers.ModelSerializer):

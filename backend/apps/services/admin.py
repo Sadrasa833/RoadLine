@@ -10,9 +10,10 @@ class ServiceAdmin(admin.ModelAdmin):
         "category",
         "featured",
         "is_active",
+        "is_legacy",
         "sort_order",
     )
-    list_filter = ("category", "featured", "is_active")
+    list_filter = ("category", "featured", "is_active", "is_legacy")
     search_fields = ("title", "summary", "description")
     prepopulated_fields = {"slug": ("title",)}
     filter_horizontal = ("related_services",)
@@ -29,7 +30,7 @@ class ServiceAdmin(admin.ModelAdmin):
         ),
         ("Benefits and process", {"fields": ("benefits", "process_steps")}),
         ("Relationships", {"fields": ("related_services",)}),
-        ("Publishing", {"fields": ("featured", "is_active", "sort_order")}),
+        ("Publishing", {"fields": ("featured", "is_active", "is_legacy", "sort_order")}),
         ("SEO", {"fields": ("seo_title", "seo_description")}),
         ("Metadata", {"fields": ("id", "created_at", "updated_at")}),
     )

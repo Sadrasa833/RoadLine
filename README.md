@@ -1,10 +1,33 @@
-# Roadline Towing & Transport
+# SAM Services Group — Operations Platform
 
-A full-stack demonstration platform for towing, roadside assistance, recovery, and specialized vehicle transport. It includes a public marketing site, structured service intake, customer tracking, and a staff operations console.
+A full-stack platform for **SAM Services Group**: a public marketing site,
+structured service intake for the exact SAM catalog (Roadside Assistance,
+Towing Services, and Transportation), customer request tracking, and a staff
+operations console with executive reporting.
 
-The included company details, reviews, drivers, vehicles, and service content are demonstration data. Replace them and confirm all operational, legal, insurance, and pricing claims before production use.
+Supplied business facts used throughout the platform:
 
-**Current readiness verdict: READY FOR BETA ONLY.** Code-level gates pass, but Docker runtime, live Redis/Celery, SMTP delivery, CI execution, and staging migration rehearsal remain outstanding. See [`PRODUCTION_READINESS_AUDIT.md`](PRODUCTION_READINESS_AUDIT.md) for evidence and release blockers.
+- Company: SAM Services Group
+- Phone: [647-581-0088](tel:+16475810088)
+- Address: 642 Sheppard Ave East, Toronto, ON M2K 1B9
+- Primary color: blue (professional blue `#1D4ED8`, deep navy, white/cool-gray
+  backgrounds, restrained light-blue accents)
+
+No email address, business hours, pricing, guarantees, coverage areas,
+ratings, certifications, or logo were supplied, so those fields stay blank
+until an operator enters verified values — nothing is invented. Fleet and
+driver rows created by the seed are clearly labelled demonstration records.
+The complete catalog, legacy-data mapping, and the rehearsed migration
+procedure are documented in
+[`docs/SERVICE_CATALOG_MIGRATION.md`](docs/SERVICE_CATALOG_MIGRATION.md).
+
+**Current readiness verdict: READY FOR BETA ONLY.** Code-level gates pass
+(backend 133 tests, frontend 41 tests, lint, types, production build, and a
+disposable-PostgreSQL migration rehearsal), but Docker runtime, live
+Redis/Celery, SMTP delivery, CI execution, and a staging migration on
+production-like data remain outstanding. See
+[`PRODUCTION_READINESS_AUDIT.md`](PRODUCTION_READINESS_AUDIT.md) for evidence
+and release blockers.
 
 ## Stack
 
@@ -19,20 +42,21 @@ The included company details, reviews, drivers, vehicles, and service content ar
 ### Public website
 
 - Home, about, services, fleet, service areas, contact, FAQ, request, tracking, privacy, and terms pages
-- Twelve seeded service pages with contextual FAQs, related services, SEO metadata, and JSON-LD
-- Responsive service, fleet, area, and FAQ search/filter interfaces
-- Seven-step request form with validation, idempotency, service preselection, and receipt reference
+- Exactly **3 service categories and 14 service pages** (4 Roadside Assistance, 4 Towing Services, 6 Transportation), each with SAM-specific copy, contextual FAQs, related services, SEO metadata, and JSON-LD; centralized in `backend/apps/services/catalog.py` and mirrored in `frontend/lib/catalog.ts`
+- Category strip and grouped catalog navigation; old Roadline services/slugs are retired from every public list, filter, and link
+- Responsive service, fleet, area, and FAQ search/filter interfaces with accessible empty states
+- Conditional request wizard: steps are built from the selected service's spec (Service → Details → optional Vehicle → Pickup → optional Destination → Contact → Schedule → Review), asking only relevant questions (fuel type, tire issue, battery issue, lockout details, vehicle/watercraft/load/equipment/container dimensions and weight, pickup/destination where applicable), with idempotency, consent, honeypot protection, and a receipt reference (`SAM-…`)
 - Public reference tracking with emailed one-time verification codes, masked customer data, and a status progress rail
-- Contact form with consent, honeypot protection, and throttling
-- API-backed pages with structured fallback content when the backend is unavailable
-- Sitemap, robots policy, Open Graph metadata, local fonts, and local demonstration imagery
+- Contact form with consent, honeypot protection, and throttling; supplied phone (`647-581-0088`) and address are clickable (`tel:` and map search) on every page, and empty `mailto:` links are never rendered
+- API-backed pages with structured fallback content only outside production builds (production renders blank/empty instead of sample data when the API is unavailable)
+- Sitemap, robots policy, Open Graph/Twitter metadata, local fonts, and local demonstration imagery
 
 ### Operations console
 
 - Staff-only JWT login at `/admin/login`
 - Dashboard totals, daily intake, recent requests, and notifications
-- Searchable and filterable request list with pagination
-- Request detail with customer, route, vehicle, notes, quotes, and activity history
+- Searchable and filterable request list (status, service, category) with pagination
+- Request detail with customer, route, vehicle, conditional service details, notes, quotes, and activity history; legacy/historical requests stay readable with their original service title and a legacy badge
 - Guarded workflow transitions, cancellation reasons, assignment, final pricing, and completion
 - Fleet and driver records with create/edit panels and availability management
 - Admin routes are excluded from indexing
@@ -41,7 +65,8 @@ The included company details, reviews, drivers, vehicles, and service content ar
 
 - Role-restricted executive workspace at `/admin/executive`
 - Collected revenue from paid CAD invoices, recorded completed-job value, receivables, and invoice aging
-- Revenue trend, service/city mix, quote pipeline context, and period-over-period comparisons
+- **Revenue grouped by category** (Roadside Assistance, Towing Services, Transportation) plus an explicit **Legacy / uncategorized** bucket for historical rows, with revenue by service/city mix, quote pipeline context, and period-over-period comparisons
+- Service and city filters (service options are labelled with their category); report rows and CSV exports carry the category/legacy labels
 - Operational pipeline, cycle times, bottlenecks, at-risk work, fleet capacity, driver workload, and customer retention
 - Rule-based signals, alerts, data-quality warnings, and explicit unavailable-metric disclosures
 - Request-level report with created/completed basis, status filters, pagination, and audited CSV export
@@ -50,8 +75,11 @@ The included company details, reviews, drivers, vehicles, and service content ar
 
 ### Backend
 
+- Centralized service catalog in `apps/services/catalog.py`: the exact 3 categories / 14 services, conditional detail specs, choices, validators, copy, and FAQs; public/admin selection accepts only active catalog services
+- Safe rebrand migrations that retire old services to a `legacy` history bucket without deleting or remapping anything (rehearsed forward/backward on disposable PostgreSQL — see `docs/SERVICE_CATALOG_MIGRATION.md`)
 - PostgreSQL models and migrations for content, services, locations, fleet, drivers, customers, requests, quotes, invoices, notifications, and staff users
-- Public and authenticated admin APIs with filtering, search, ordering, and pagination
+- Public and authenticated admin APIs with filtering, search, ordering, and pagination (request lists filter by status, service, and service category)
+- Conditional request validation: only the fields relevant to the chosen service are required and stored in `ServiceRequest.service_details`; schedule/consent/honeypot/idempotency protections unchanged
 - Atomic request workflow with status history and driver/vehicle availability handling
 - Eager local email tasks and Redis-backed Celery tasks in Docker
 - Structured API error envelopes with request IDs
@@ -59,7 +87,7 @@ The included company details, reviews, drivers, vehicles, and service content ar
 - Concurrency-safe customer identity resolution using normalized email/phone keys and a partial unique constraint
 - Bounded BFF request bodies and fail-closed executive export auditing
 - Separate liveness/readiness probes covering PostgreSQL, shared cache, and optional Celery worker reachability
-- Django test suite covering tracking OTP lifecycle, rate limiting, permissions, production settings validation, workflow, customer identity concurrency, health probes, executive reporting, CSV privacy, and PostgreSQL assignment concurrency
+- Django test suite (133 tests) covering catalog exactness and legacy rejection, conditional request workflows, history readability, branding/contact facts, tracking OTP lifecycle, rate limiting, permissions, production settings validation, workflow, customer identity concurrency, health probes, executive reporting (revenue by category, CSV privacy), and PostgreSQL assignment concurrency
 
 ## Quick Start with Docker
 
@@ -68,7 +96,7 @@ Prerequisites: Docker Desktop with Compose v2+.
 ```powershell
 docker compose up --build -d
 docker compose exec backend python manage.py seed_content
-docker compose exec backend python manage.py createsuperuser --email admin@roadline.example
+docker compose exec backend python manage.py createsuperuser --email admin@example.com
 ```
 
 The seed command is idempotent and does not create staff users. `createsuperuser` prompts for the administrator name, email, and password; the custom user manager creates an active administrator role. The login form does not contain demo credentials or pre-filled passwords; use the account you create.
@@ -112,7 +140,7 @@ docker compose down -v
 Create the PostgreSQL database:
 
 ```sql
-CREATE DATABASE roadline_towing;
+CREATE DATABASE sam_services;
 ```
 
 Set up the backend:
@@ -125,11 +153,11 @@ Copy-Item backend\.env.example backend\.env
 $env:PYTHONPATH = "backend"
 python backend\manage.py migrate
 python backend\manage.py seed_content
-python backend\manage.py createsuperuser --email admin@roadline.example
+python backend\manage.py createsuperuser --email admin@example.com
 python backend\manage.py runserver
 ```
 
-Adjust `backend/.env` for your PostgreSQL user and password. The example configuration uses an empty local password and database `roadline_towing`.
+Adjust `backend/.env` for your PostgreSQL user and password. The example configuration uses an empty local password and database `sam_services`. `seed_content` is idempotent: it upserts the 14 SAM services, SAM settings, FAQs, legal pages, and labelled sample fleet/driver rows, retires pre-rebrand sample fleet units, and never deletes historical service/request/invoice rows. If you are migrating an existing pre-rebrand database rather than starting fresh, back it up first and follow the runbook in [`docs/SERVICE_CATALOG_MIGRATION.md`](docs/SERVICE_CATALOG_MIGRATION.md) before running `migrate`.
 
 ### Frontend
 
@@ -155,6 +183,20 @@ On Windows, prefer `127.0.0.1` over `localhost` for local frontend and API links
 
 ## Verification
 
+Actual results from this working tree (2026-12-17, local PostgreSQL 17):
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Backend suite | `backend\.venv\Scripts\python.exe -m pytest` | **PASS: 133 tests + 41 subtests, 0 failures** (PostgreSQL; includes concurrency tests) |
+| Django system check | `python manage.py check` | PASS: no issues |
+| Migration drift | `python manage.py makemigrations --check --dry-run` | PASS: no changes detected |
+| Backend lint | `python -m ruff check .` | PASS: 0 findings |
+| Frontend tests (BFF + catalog) | `npm run test:bff` | **PASS: 41 tests, 0 failed** (28 BFF, 13 catalog) |
+| Frontend lint | `npm run lint` | PASS: 0 errors/warnings |
+| Frontend types | `npx tsc --noEmit` | PASS |
+| Production build | `npm run build` | PASS: Next.js 16.4.6 production build |
+| Migration rehearsal | disposable PostgreSQL clone | PASS: forward, reverse, re-apply, seed idempotency, fresh install — see `docs/SERVICE_CATALOG_MIGRATION.md` |
+
 Backend tests (Django test runner):
 
 ```powershell
@@ -162,9 +204,9 @@ $env:PYTHONPATH = "backend"
 python backend\manage.py test tests --verbosity 1
 ```
 
-The same suite can be run with pytest from the backend directory. Concurrency tests marked for PostgreSQL run when the test database uses PostgreSQL and are skipped on SQLite; SQLite does not validate `SELECT FOR UPDATE` semantics. Executive reporting tests are in `backend/tests/test_executive.py` and cover role restrictions, paid-invoice revenue, quote separation, receivables exclusions, invoice-aging boundaries, retention, cycle times, filtering, timezone boundaries, CSV privacy, and fail-closed export auditing. Health probe tests are in `backend/tests/test_health.py`; logout and refresh behavior is covered in `backend/tests/test_auth.py`.
+The same suite can be run with pytest from the backend directory (`pytest -q`; allow about ten minutes because the PostgreSQL concurrency tests exercise real row locks). Concurrency tests marked for PostgreSQL run when the test database uses PostgreSQL and are skipped on SQLite; SQLite does not validate `SELECT FOR UPDATE` semantics. Executive reporting tests are in `backend/tests/test_executive.py` and cover role restrictions, paid-invoice revenue (including revenue by category and the legacy/uncategorized bucket), quote separation, receivables exclusions, invoice-aging boundaries, retention, cycle times, filtering, timezone boundaries, CSV privacy, and fail-closed export auditing. Catalog exactness, conditional validation, legacy rejection, and history readability are covered by `backend/tests/test_catalog.py`. Health probe tests are in `backend/tests/test_health.py`; logout and refresh behavior is covered in `backend/tests/test_auth.py`.
 
-CI runs the backend suite against PostgreSQL and Redis, plus lint, Django checks, migration drift, frontend lint, TypeScript, BFF tests, and a production build. See `.github/workflows/ci.yml`.
+CI runs the backend suite against PostgreSQL and Redis, plus lint, Django checks, migration drift, frontend lint, TypeScript, BFF/catalog tests, and a production build. See `.github/workflows/ci.yml`.
 
 Use `--debug-mode` only as a local workaround if expected test error logging crashes your Python/Django combination. It is not required by the declared dependencies or Docker images.
 
@@ -174,10 +216,10 @@ Django deployment check with production settings (replace placeholders with real
 $env:DJANGO_ENV = "production"
 $env:DJANGO_DEBUG = "False"
 $env:DJANGO_SECRET_KEY = "<at-least-50-random-characters>"
-$env:DJANGO_ALLOWED_HOSTS = "roadline.example.com,backend"
-$env:FRONTEND_URL = "https://roadline.example.com"
-$env:CSRF_TRUSTED_ORIGINS = "https://roadline.example.com"
-$env:CORS_ALLOWED_ORIGINS = "https://roadline.example.com"
+$env:DJANGO_ALLOWED_HOSTS = "samservicesgroup.example,backend"
+$env:FRONTEND_URL = "https://samservicesgroup.example"
+$env:CSRF_TRUSTED_ORIGINS = "https://samservicesgroup.example"
+$env:CORS_ALLOWED_ORIGINS = "https://samservicesgroup.example"
 $env:SECURE_SSL_REDIRECT = "True"
 $env:DJANGO_SECURE_COOKIES = "True"
 $env:SECURE_HSTS_SECONDS = "31536000"
@@ -343,7 +385,9 @@ Redis is mandatory in production because DRF throttling uses a shared cache. `RE
 
 Before deploying publicly:
 
-- Replace all demonstration company, service, fleet, driver, testimonial, legal, and contact content.
+- Supplied company facts (SAM Services Group, `647-581-0088`, `642 Sheppard Ave East, Toronto, ON M2K 1B9`) are already in place; enter the remaining unknowns — verified email, business hours, service coverage, testimonials, social links, and a real logo — through the admin before launch. Nothing may be invented.
+- Replace or hide the labelled sample fleet and driver rows with real, verified records; keep `DEMO_CONTENT_ENABLED=false` in production so sample rows and fallback data stay hidden.
+- Review migrated legacy services and historical requests after upgrading an existing database; retired services remain non-selectable and labelled **Legacy / uncategorized** and must not be deleted or remapped. Confirm the rollback caveats in [`docs/SERVICE_CATALOG_MIGRATION.md`](docs/SERVICE_CATALOG_MIGRATION.md).
 - Replace demonstration images with owned or fully documented licensed assets and record photographer, source URL, and licence for each file.
 - Generate a unique `DJANGO_SECRET_KEY` of at least 50 characters and a strong `POSTGRES_PASSWORD`. Compose and Django both refuse unsafe/missing values.
 - Set a real `DJANGO_ALLOWED_HOSTS` (public hostnames only; `backend` is appended for internal traffic), `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_URL`, and `NEXT_PUBLIC_SITE_URL` to the production HTTPS origins.
@@ -367,17 +411,23 @@ The included JPEG files under `frontend/public/images/` are demonstration assets
 
 ```text
 backend/
+  apps/services/catalog.py  Single source of truth for the SAM catalog
   apps/                 Django domain apps and APIs
   config/               Settings, URLs, WSGI, and Celery
-  tests/                API and workflow tests
+  tests/                API, workflow, and catalog tests
 frontend/
   app/(site)/           Public pages
   app/admin/            Staff console routes
   components/           Site, admin, form, and UI components
+  lib/catalog.ts        Mirrored catalog specs and validators
   lib/                  API clients, types, fallbacks, and utilities
   public/               Local images and fonts
-docs/                   Architecture notes
+  tests/                BFF and catalog regression tests
+docs/
+  SERVICE_CATALOG_MIGRATION.md  Exact catalog, legacy mapping, rehearsed migration
+  PHASE-1-ARCHITECTURE.md       Architecture notes
 CEO_DASHBOARD.md        Executive metric definitions, limitations, and setup
+PRODUCTION_READINESS_AUDIT.md  Audit evidence and release blockers
 docker-compose.yml      Development stack with published local ports
 docker-compose.prod.yml Production stack; only the frontend is published
 production.env.example  Production environment template

@@ -8,7 +8,7 @@ import type { StaffUser } from "@/lib/types";
 export const metadata: Metadata = {
   title: {
     default: "Staff Portal",
-    template: "%s | Roadline Staff",
+    template: "%s | SAM Services Group Staff",
   },
   robots: { index: false, follow: false, nocache: true },
 };

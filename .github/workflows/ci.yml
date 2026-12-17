@@ -22,13 +22,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: roadline_test
+          POSTGRES_DB: sam_services_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d roadline_test"
+          --health-cmd "pg_isready -U postgres -d sam_services_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -45,7 +45,7 @@ jobs:
       DJANGO_ENV: development
       DJANGO_DEBUG: "True"
       DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production
-      POSTGRES_DB: roadline_test
+      POSTGRES_DB: sam_services_test
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_HOST: 127.0.0.1
@@ -78,7 +78,7 @@ jobs:
         run: python -m pytest
 
   frontend:
-    name: Frontend (lint, types, BFF tests, build)
+    name: Frontend (lint, types, BFF/catalog tests, build)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -97,11 +97,11 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npx tsc --noEmit
-      - name: BFF tests
+      - name: BFF and catalog tests
         run: npm run test:bff
       - name: Production build
         run: npm run build
         env:
           NEXT_PUBLIC_API_URL: /api/v1
           API_INTERNAL_URL: http://127.0.0.1:8000/api/v1
-          NEXT_PUBLIC_SITE_URL: https://roadline.example.com
+          NEXT_PUBLIC_SITE_URL: https://samservicesgroup.example

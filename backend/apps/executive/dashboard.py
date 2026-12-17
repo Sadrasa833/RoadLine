@@ -30,6 +30,12 @@ from apps.drivers.models import Driver
 from apps.fleet.models import Vehicle
 from apps.requests.models import Invoice, Quote, RequestStatusHistory, ServiceRequest
 from apps.requests.reference import mask_name
+from apps.services.catalog import (
+    ACTIVE_CATEGORY_KEYS,
+    CATALOG_SLUG_SET,
+    LEGACY_CATEGORY_KEY,
+    SERVICE_CATEGORY_LABELS,
+)
 from apps.services.models import Service
 
 from .periods import (
@@ -60,7 +66,6 @@ OPEN_PIPELINE_STATUSES = [
 ]
 STALE_HOURS = 24
 STATUS_LABELS = dict(ServiceRequest.Status.choices)
-SERVICE_CATEGORY_LABELS = dict(Service.Category.choices)
 VEHICLE_AVAILABILITY_LABELS = dict(Vehicle.Availability.choices)
 
 
@@ -409,10 +414,18 @@ def status_label(value: str) -> str:
 
 def _build_options(filters: dict) -> dict:
     services = list(
-        Service.objects.filter(is_active=True)
+        Service.objects.filter(
+            is_active=True,
+            is_legacy=False,
+            slug__in=CATALOG_SLUG_SET,
+        )
         .order_by("sort_order", "title")
         .values("slug", "title", "category")
     )
+    for service in services:
+        service["category_label"] = SERVICE_CATEGORY_LABELS.get(
+            service["category"], service["category"]
+        )
     cities = list(
         ServiceRequest.objects.exclude(pickup_city="")
         .values("pickup_city")
@@ -569,24 +582,59 @@ def build_dashboard(params) -> dict:
             "total": _money(row["total"]),
         }
 
-    revenue_by_service = [
-        {
-            "service": row["request__service__title"],
-            "category": row["request__service__category"],
-            "category_label": SERVICE_CATEGORY_LABELS.get(
-                row["request__service__category"],
-                row["request__service__category"],
-            ),
-            "revenue": _money(row["revenue"]),
-            "share": _rate(row["revenue"], paid_current_totals["total"]),
-            "invoices": int(row["invoices"] or 0),
-        }
-        for row in paid_current.values(
+    revenue_by_service = []
+    category_totals = {}
+    for row in (
+        paid_current.values(
             "request__service__title",
             "request__service__category",
+            "request__service__is_legacy",
         )
         .annotate(revenue=Sum("total"), invoices=Count("id"))
         .order_by("-revenue")
+    ):
+        raw_category = row["request__service__category"]
+        is_legacy = bool(row["request__service__is_legacy"]) or (
+            raw_category not in ACTIVE_CATEGORY_KEYS
+        )
+        category_key = LEGACY_CATEGORY_KEY if is_legacy else raw_category
+        revenue_by_service.append(
+            {
+                "service": row["request__service__title"],
+                "category": category_key,
+                "category_label": SERVICE_CATEGORY_LABELS.get(
+                    category_key, LEGACY_CATEGORY_KEY
+                ),
+                "is_legacy": is_legacy,
+                "revenue": _money(row["revenue"]),
+                "share": _rate(row["revenue"], paid_current_totals["total"]),
+                "invoices": int(row["invoices"] or 0),
+            }
+        )
+        bucket = category_totals.setdefault(
+            category_key,
+            {
+                "category": category_key,
+                "category_label": SERVICE_CATEGORY_LABELS.get(
+                    category_key, LEGACY_CATEGORY_KEY
+                ),
+                "is_legacy": is_legacy,
+                "revenue": Decimal("0.00"),
+                "invoices": 0,
+            },
+        )
+        bucket["revenue"] += _decimal(row["revenue"])
+        bucket["invoices"] += int(row["invoices"] or 0)
+    revenue_by_category = [
+        {
+            **row,
+            "revenue": _money(row["revenue"]),
+            "share": _rate(row["revenue"], paid_current_totals["total"]),
+        }
+        for row in sorted(
+            category_totals.values(),
+            key=lambda item: (-item["revenue"], item["category"]),
+        )
     ]
     revenue_by_city = [
         {
@@ -1368,6 +1416,7 @@ def build_dashboard(params) -> dict:
             "previous_outstanding": outstanding_previous,
             "invoice_aging": _invoice_aging(period, filters),
             "invoice_status": invoice_status,
+            "revenue_by_category": revenue_by_category,
             "revenue_by_service": revenue_by_service,
             "revenue_by_city": revenue_by_city,
             "trend": _trend(paid_current, period),

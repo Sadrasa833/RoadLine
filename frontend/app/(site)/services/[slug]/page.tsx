@@ -18,6 +18,7 @@ import { FaqAccordion } from "@/components/ui/faq-accordion";
 import { CtaBand } from "@/components/ui/cta-band";
 import { PageHero } from "@/components/ui/page-hero";
 import { ServiceCard } from "@/components/ui/service-card";
+import { getCatalogService } from "@/lib/catalog";
 import { SERVICE_CATEGORY_LABELS } from "@/lib/content";
 import { getService, getSettings } from "@/lib/server-api";
 import { cn, paragraphs, siteUrl } from "@/lib/utils";
@@ -34,13 +35,15 @@ export async function generateMetadata({
   if (!service) {
     return { title: "Service not found" };
   }
+  const title = service.title;
+  const description = service.seo_description || service.summary;
   return {
-    title: service.seo_title || service.title,
-    description: service.seo_description || service.summary,
+    title,
+    description,
     alternates: { canonical: `/services/${service.slug}` },
     openGraph: {
-      title: service.seo_title || service.title,
-      description: service.seo_description || service.summary,
+      title: `${title} | SAM Services Group`,
+      description,
       images: service.hero_image ? [service.hero_image] : undefined,
     },
   };
@@ -58,22 +61,47 @@ export default async function ServiceDetailPage({ params }: PageProps) {
   const description = paragraphs(service.description);
   const image = service.hero_image || "/images/hero-tow-truck.jpg";
   const phoneHref = `tel:${settings.primary_phone.replace(/[^\d+]/g, "")}`;
+  const spec = getCatalogService(service.slug);
+  const detailLabels = spec
+    ? Object.values(spec.detail_fields).map((definition) => definition.label)
+    : [];
+  const helpfulDetails = [
+    ...(spec?.requires_vehicle_type
+      ? ["Vehicle type (and make, model, or condition if known)"]
+      : []),
+    ...detailLabels.slice(0, 4),
+    "Exact pickup location and access notes",
+    ...(spec?.requires_destination ? ["Destination details, if known"] : []),
+    "A phone number where you can be reached",
+  ];
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "Service",
-    name: service.title,
-    serviceType: service.title,
+    "@type": "LocalBusiness",
+    name: settings.company_name,
     description: service.summary,
-    areaServed: {
-      "@type": "AdministrativeArea",
-      name: settings.service_region,
+    telephone: settings.primary_phone,
+    url: siteUrl(),
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: settings.street_address,
+      addressLocality: settings.city,
+      addressRegion: settings.region,
+      postalCode: settings.postal_code,
+      addressCountry: "CA",
     },
-    provider: {
-      "@type": "AutomotiveBusiness",
-      name: settings.company_name,
-      telephone: settings.primary_phone,
-      email: settings.email,
-      url: siteUrl(),
+    areaServed: settings.service_region
+      ? {
+          "@type": "AdministrativeArea",
+          name: settings.service_region,
+        }
+      : undefined,
+    makesOffer: {
+      "@type": "Offer",
+      itemOffered: {
+        "@type": "Service",
+        name: service.title,
+        description: service.summary,
+      },
     },
   };
 
@@ -112,16 +140,16 @@ export default async function ServiceDetailPage({ params }: PageProps) {
       <div className="border-b border-line bg-white">
         <div className="container-shell flex flex-wrap items-center justify-between gap-4 py-4 text-[0.65rem] font-medium uppercase tracking-[0.1em] text-slate-400">
           <span className="inline-flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-orange" />
+            <ShieldCheck className="h-4 w-4 text-blue" />
             Intake reviewed by a person
           </span>
           <span className="inline-flex items-center gap-2">
-            <Clock3 className="h-4 w-4 text-orange" />
+            <Clock3 className="h-4 w-4 text-blue" />
             Online request · not an automatic booking
           </span>
           <Link
             href="/track"
-            className="inline-flex items-center gap-1.5 text-navy transition hover:text-orange"
+            className="inline-flex items-center gap-1.5 text-navy transition hover:text-blue"
           >
             Already requested? Track it
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -134,7 +162,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           <div>
             <span className="eyebrow">The service</span>
             <h2 className="display-title mt-4 max-w-2xl text-4xl text-navy sm:text-5xl">
-              Planned around the vehicle and the location.
+              Planned around the details.
             </h2>
             <div className="mt-8 max-w-3xl space-y-5">
               {description.map((paragraph, index) => (
@@ -150,7 +178,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             {service.benefits.length > 0 && (
               <div className="mt-12">
                 <div className="flex items-center gap-3">
-                  <span className="h-px w-8 bg-orange" />
+                  <span className="h-px w-8 bg-blue" />
                   <h3 className="text-[0.7rem] font-bold uppercase tracking-[0.16em] text-navy">
                     What this approach protects
                   </h3>
@@ -187,7 +215,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                     >
                       <span
                         className={cn(
-                          "absolute -left-[17px] grid h-8 w-8 place-items-center rounded-full border border-line bg-white font-display text-xs font-bold text-orange",
+                          "absolute -left-[17px] grid h-8 w-8 place-items-center rounded-full border border-line bg-white font-display text-xs font-bold text-blue",
                           index === 0 ? "top-0" : "top-7",
                         )}
                       >
@@ -221,7 +249,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           <aside className="lg:sticky lg:top-28 lg:self-start">
             <div className="relative overflow-hidden bg-navy p-6 text-white shadow-float">
               <div className="absolute right-0 top-0 h-20 w-20 stripe-accent opacity-60" />
-              <p className="text-[0.6rem] font-bold uppercase tracking-[0.16em] text-orange">
+              <p className="text-[0.6rem] font-bold uppercase tracking-[0.16em] text-blue-soft">
                 Request intake
               </p>
               <h3 className="mt-3 font-display text-2xl font-bold uppercase leading-tight">
@@ -242,12 +270,12 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                 href={phoneHref}
                 className="mt-3 flex items-center justify-center gap-2 border border-white/15 py-3 text-xs font-semibold text-white/75 transition hover:border-white/35 hover:text-white"
               >
-                <Phone className="h-4 w-4 text-orange" />
+                <Phone className="h-4 w-4 text-blue-soft" />
                 {settings.primary_phone}
               </a>
               <div className="mt-5 flex items-start gap-2 border-t border-white/10 pt-4 text-[0.65rem] leading-5 text-white/35">
-                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange" />
-                Submitting this request does not charge a card or guarantee
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-soft" />
+                Submitting this request does not charge a card or confirm
                 immediate dispatch.
               </div>
             </div>
@@ -258,18 +286,12 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                 Helpful details
               </div>
               <ul className="mt-4 space-y-3">
-                {[
-                  "Vehicle make, model, and condition",
-                  "Exact pickup location and access notes",
-                  "Whether the vehicle rolls or steers",
-                  "Destination or repair shop, if known",
-                  "A phone number where you can be reached",
-                ].map((item) => (
+                {helpfulDetails.map((item) => (
                   <li
                     key={item}
                     className="flex items-start gap-2.5 text-[0.75rem] leading-5 text-slate-500"
                   >
-                    <span className="mt-1.5 h-1 w-1 shrink-0 bg-orange" />
+                    <span className="mt-1.5 h-1 w-1 shrink-0 bg-blue" />
                     {item}
                   </li>
                 ))}
@@ -286,14 +308,17 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             </div>
 
             <div className="mt-4 flex items-start gap-3 border border-line bg-white p-5">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-orange" />
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue" />
               <div>
                 <p className="text-[0.64rem] font-bold uppercase tracking-[0.1em] text-navy">
                   Service region
                 </p>
                 <p className="mt-1 text-[0.76rem] leading-5 text-slate-500">
-                  {settings.service_region}. Confirm availability for your
-                  specific location with dispatch.
+                  {settings.service_region
+                    ? `${settings.service_region}. `
+                    : ""}
+                  Confirm availability for your specific location with
+                  dispatch.
                 </p>
               </div>
             </div>
@@ -306,14 +331,14 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           <div className="container-shell">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <span className="eyebrow">Related capabilities</span>
+                <span className="eyebrow">Related services</span>
                 <h2 className="display-title mt-3 text-3xl text-navy sm:text-4xl">
                   Keep the response moving.
                 </h2>
               </div>
               <Link
                 href="/services"
-                className="inline-flex items-center gap-2 text-[0.68rem] font-bold uppercase tracking-[0.1em] text-navy transition hover:text-orange"
+                className="inline-flex items-center gap-2 text-[0.68rem] font-bold uppercase tracking-[0.1em] text-navy transition hover:text-blue"
               >
                 All services
                 <ChevronRight className="h-4 w-4" />

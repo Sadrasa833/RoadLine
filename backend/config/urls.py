@@ -29,6 +29,10 @@ from apps.requests.views import (
 )
 from apps.services.views import PublicServiceViewSet
 
+admin.site.site_header = "SAM Services Group administration"
+admin.site.site_title = "SAM Services Group admin"
+admin.site.index_title = "Operations administration"
+
 public_router = DefaultRouter()
 public_router.register("services", PublicServiceViewSet, basename="service")
 public_router.register(

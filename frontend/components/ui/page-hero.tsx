@@ -8,8 +8,8 @@ export function PageHero({
   eyebrow,
   title,
   description,
-  image,
-  imageAlt,
+  image = "/images/hero-tow-truck.jpg",
+  imageAlt = "SAM Services Group",
   crumbs = [],
   compact = false,
   children,
@@ -17,8 +17,8 @@ export function PageHero({
   eyebrow: string;
   title: React.ReactNode;
   description: string;
-  image: string;
-  imageAlt: string;
+  image?: string;
+  imageAlt?: string;
   crumbs?: { href: string; label: string }[];
   compact?: boolean;
   children?: React.ReactNode;
@@ -41,9 +41,9 @@ export function PageHero({
       <div className="inner-hero-mask absolute inset-0" />
       <div className="blueprint-grid absolute inset-0 opacity-40" />
       <div className="absolute right-0 top-0 hidden h-full w-1/3 border-l border-white/10 lg:block">
-        <div className="absolute left-0 top-24 h-px w-20 bg-orange" />
-        <div className="absolute bottom-16 right-10 font-display text-[8rem] font-bold leading-none text-white/[0.04]">
-          RL
+        <div className="absolute left-0 top-24 h-px w-20 bg-blue" />
+        <div className="absolute bottom-16 right-10 font-display text-[7rem] font-bold leading-none text-white/[0.05]">
+          SAM
         </div>
       </div>
 

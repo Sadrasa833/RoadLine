@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from .catalog import CATALOG_SLUG_SET
 from .models import Service
 
 
@@ -73,13 +74,20 @@ class ServiceDetailSerializer(serializers.ModelSerializer):
         return absolute_or_path(obj.display_hero_image, self.context.get("request"))
 
     def get_related_services(self, obj):
-        related = [
-            service
-            for service in obj.related_services.filter(is_active=True)[:4]
-        ]
+        related = list(
+            obj.related_services.filter(
+                is_active=True,
+                is_legacy=False,
+                slug__in=CATALOG_SLUG_SET,
+            )[:4]
+        )
         if not related:
             related = list(
-                Service.objects.filter(is_active=True)
+                Service.objects.filter(
+                    is_active=True,
+                    is_legacy=False,
+                    slug__in=CATALOG_SLUG_SET,
+                )
                 .exclude(pk=obj.pk)
                 .order_by("sort_order")[:3]
             )

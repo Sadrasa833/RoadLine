@@ -83,7 +83,7 @@ export function MetricCard({
           </p>
         </>
       )}
-      <span className="absolute inset-x-0 bottom-0 h-[3px] scale-x-0 bg-orange transition-transform duration-300 group-hover:scale-x-100" />
+      <span className="absolute inset-x-0 bottom-0 h-[3px] scale-x-0 bg-blue transition-transform duration-300 group-hover:scale-x-100" />
     </article>
   );
 }

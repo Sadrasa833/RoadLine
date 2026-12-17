@@ -142,7 +142,7 @@ def export_report_csv(params) -> HttpResponse:
 
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["Roadline executive report"])
+    writer.writerow(["SAM Services Group executive report"])
     writer.writerow(["Generated at", timezone.now().isoformat()])
     writer.writerow(["Period", dashboard["period"]["label"]])
     writer.writerow(
@@ -220,11 +220,23 @@ def export_report_csv(params) -> HttpResponse:
         dashboard["overview"]["outstanding_receivables"],
     )
     writer.writerow([])
-    writer.writerow(["Revenue by service", "Revenue", "Share %", "Invoices"])
+    writer.writerow(["Revenue by category", "Revenue", "Share %", "Invoices"])
+    for row in dashboard["financial"]["revenue_by_category"]:
+        writer.writerow(
+            [
+                _csv_safe(row["category_label"]),
+                row["revenue"],
+                row["share"],
+                row["invoices"],
+            ]
+        )
+    writer.writerow([])
+    writer.writerow(["Revenue by service", "Category", "Revenue", "Share %", "Invoices"])
     for row in dashboard["financial"]["revenue_by_service"]:
         writer.writerow(
             [
                 _csv_safe(row["service"]),
+                _csv_safe(row["category_label"]),
                 row["revenue"],
                 row["share"],
                 row["invoices"],
@@ -296,7 +308,7 @@ def export_report_csv(params) -> HttpResponse:
     )
 
     filename = (
-        f"roadline-executive-{period.start.isoformat()}-to-"
+        f"sam-services-group-executive-{period.start.isoformat()}-to-"
         f"{period.end.isoformat()}.csv"
     )
     response = HttpResponse(output.getvalue(), content_type="text/csv; charset=utf-8")

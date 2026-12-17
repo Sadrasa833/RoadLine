@@ -1,4 +1,4 @@
-"""Secure public tracking verification.
+﻿"""Secure public tracking verification.
 
 Codes are generated with the ``secrets`` module, stored only as keyed hashes,
 expire quickly, and allow a small number of failed attempts. The keyed hash is
@@ -26,7 +26,7 @@ GENERIC_VERIFY_MESSAGE = "The verification code is invalid or has expired."
 def _hash_code(request_obj, code: str) -> str:
     """Return a domain-separated keyed hash for a request verification code."""
     key = hashlib.sha256(
-        f"roadline.tracking.otp:{settings.SECRET_KEY}".encode()
+        f"sam_services_group.tracking.otp:{settings.SECRET_KEY}".encode()
     ).digest()
     message = f"{request_obj.pk}:{code}".encode()
     return hmac.new(key, message, hashlib.sha256).hexdigest()

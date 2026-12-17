@@ -42,7 +42,7 @@ export function AreaExplorer({ areas }: { areas: ServiceArea[] }) {
               </span>
               {area.is_sample && (
                 <span className="bg-amber-50 px-2 py-1 text-[0.52rem] font-bold uppercase tracking-[0.1em] text-amber-700">
-                  Sample area
+                  Sample listing
                 </span>
               )}
             </div>
@@ -61,7 +61,7 @@ export function AreaExplorer({ areas }: { areas: ServiceArea[] }) {
               </span>
               <Link
                 href={`/request?area=${encodeURIComponent(area.city)}`}
-                className="inline-flex items-center gap-1 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-orange"
+                className="inline-flex items-center gap-1 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-blue"
               >
                 Request
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -75,11 +75,14 @@ export function AreaExplorer({ areas }: { areas: ServiceArea[] }) {
         <div className="mt-7 border border-line bg-white p-10 text-center">
           <MapPin className="mx-auto h-7 w-7 text-slate-300" />
           <p className="mt-3 text-sm font-semibold text-navy">
-            No matching sample area found.
+            {areas.length === 0
+              ? "No service areas are published yet."
+              : "No matching service area found."}
           </p>
           <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-slate-500">
-            Coverage can extend beyond the sample list. Submit a request with
-            the pickup location or contact dispatch directly.
+            Coverage is confirmed per request and may extend beyond any
+            published list. Submit a request with the pickup location or
+            contact dispatch directly.
           </p>
           <Link href="/contact" className="btn btn-outline-dark mt-5">
             Ask about coverage

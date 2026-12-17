@@ -8,6 +8,17 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
+def _company_signature(settings_obj):
+    lines = [settings_obj.company_name]
+    if settings_obj.primary_phone:
+        lines.append(f"Phone: {settings_obj.primary_phone}")
+    if settings_obj.email:
+        lines.append(f"Email: {settings_obj.email}")
+    if settings_obj.full_address:
+        lines.append(settings_obj.full_address)
+    return "\n".join(lines)
+
+
 def _send_and_record(subject, body, recipients, notification_id=None):
     if not recipients:
         return 0
@@ -39,12 +50,22 @@ def send_request_received_emails(self, request_id, notification_id=None):
             f"Hi {request_obj.customer_name},\n\n"
             f"We received your {request_obj.service.title} request "
             f"(reference {request_obj.reference}).\n\n"
+            f"Service category: {request_obj.service.effective_category_label}\n"
             "This confirms receipt only. A dispatcher will review the details and "
-            "contact you to confirm availability and pricing. If your situation is "
-            "an emergency, call our dispatch line directly.\n\n"
+            "contact you to confirm availability and pricing.\n\n"
             f"Pickup: {request_obj.pickup_address}, {request_obj.pickup_city}\n"
             f"Timing: {request_obj.get_request_type_display()}\n\n"
-            f"{settings_obj.company_name}\n{settings_obj.primary_phone}"
+            f"{_company_signature(settings_obj)}"
+        )
+        details_summary = ", ".join(
+            f"{key.replace('_', ' ')}: {value}"
+            for key, value in (request_obj.service_details or {}).items()
+            if value not in (None, "")
+        )
+        destination_line = (
+            f"{request_obj.destination_address}, {request_obj.destination_city}".strip(", ")
+            if request_obj.destination_address or request_obj.destination_city
+            else ("To be confirmed" if request_obj.destination_unknown else "Not applicable")
         )
         _send_and_record(
             subject=f"Request received - {request_obj.reference}",
@@ -56,9 +77,11 @@ def send_request_received_emails(self, request_id, notification_id=None):
         staff_body = (
             f"New request {request_obj.reference}\n"
             f"Service: {request_obj.service.title}\n"
+            f"Category: {request_obj.service.effective_category_label}\n"
             f"Customer: {request_obj.customer_name} / {request_obj.customer_phone}\n"
             f"Pickup: {request_obj.pickup_address}, {request_obj.pickup_city}\n"
-            f"Destination: {request_obj.destination_address or 'Not provided'}\n"
+            f"Destination: {destination_line}\n"
+            f"Service details: {details_summary or 'None provided'}\n"
             f"Priority: {request_obj.get_priority_display()}\n"
             f"Open the operations console to review and confirm."
         )
@@ -82,15 +105,17 @@ def send_request_received_emails(self, request_id, notification_id=None):
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def send_status_notification(self, request_id, status_label, message):
+    from apps.content.models import CompanySettings
     from apps.requests.models import ServiceRequest
 
     try:
         request_obj = ServiceRequest.objects.get(pk=request_id)
+        settings_obj = CompanySettings.get_solo()
         _send_and_record(
             subject=(
                 f"Update on request {request_obj.reference}: {status_label}"
             ),
-            body=message,
+            body=f"{message}\n\n{_company_signature(settings_obj)}",
             recipients=[request_obj.customer_email],
         )
     except ServiceRequest.DoesNotExist:
@@ -113,17 +138,20 @@ def _invalidate_failed_tracking_code(verification_id):
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=30)
 def send_tracking_verification_email(self, request_id, code, verification_id=None):
+    from apps.content.models import CompanySettings
     from apps.requests.models import ServiceRequest
 
     try:
         request_obj = ServiceRequest.objects.get(pk=request_id)
+        settings_obj = CompanySettings.get_solo()
         minutes = max(1, settings.TRACKING_OTP_TTL_SECONDS // 60)
         body = (
             f"Your tracking verification code for {request_obj.reference} is:\n\n"
             f"{code}\n\n"
             f"This code expires in {minutes} minutes and can be used once. "
             "If you did not request this code, you can ignore this email.\n\n"
-            "For your security, do not share this code with anyone."
+            "For your security, do not share this code with anyone.\n\n"
+            f"{_company_signature(settings_obj)}"
         )
         _send_and_record(
             subject=f"Tracking verification code - {request_obj.reference}",

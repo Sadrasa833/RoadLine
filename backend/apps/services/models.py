@@ -6,15 +6,15 @@ from apps.common.validators import validate_image_upload
 
 class Service(BaseModel):
     class Category(models.TextChoices):
-        TOWING = "towing", "Towing"
-        ROADSIDE = "roadside", "Roadside assistance"
-        RECOVERY = "recovery", "Recovery"
-        TRANSPORT = "transport", "Transportation"
+        ROADSIDE_ASSISTANCE = "roadside_assistance", "Roadside Assistance"
+        TOWING = "towing", "Towing Services"
+        TRANSPORTATION = "transportation", "Transportation"
+        LEGACY = "legacy", "Legacy / uncategorized"
 
     title = models.CharField(max_length=160)
     slug = models.SlugField(max_length=180, unique=True)
     category = models.CharField(
-        max_length=20, choices=Category.choices, default=Category.TOWING, db_index=True
+        max_length=30, choices=Category.choices, default=Category.TOWING, db_index=True
     )
     summary = models.CharField(max_length=280)
     description = models.TextField(help_text="Use blank lines to separate paragraphs.")
@@ -47,6 +47,14 @@ class Service(BaseModel):
     price_note = models.CharField(max_length=280, default="Contact dispatch for a quote.")
     featured = models.BooleanField(default=False, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
+    is_legacy = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text=(
+            "Retained for historical requests and invoices. Legacy services are "
+            "not available for new public requests."
+        ),
+    )
     sort_order = models.PositiveSmallIntegerField(default=0)
     related_services = models.ManyToManyField(
         "self", symmetrical=False, blank=True, related_name="related_to"
@@ -69,3 +77,15 @@ class Service(BaseModel):
         if self.hero_image:
             return self.hero_image.url
         return self.hero_image_url
+
+    @property
+    def effective_category(self):
+        from .catalog import effective_category_key
+
+        return effective_category_key(self)
+
+    @property
+    def effective_category_label(self):
+        from .catalog import SERVICE_CATEGORY_LABELS
+
+        return SERVICE_CATEGORY_LABELS[self.effective_category]

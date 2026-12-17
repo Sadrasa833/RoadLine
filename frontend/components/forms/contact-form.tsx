@@ -102,7 +102,7 @@ export function ContactForm() {
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label className="field-label" htmlFor="contact-name">
-            Name <span className="text-orange">*</span>
+            Name <span className="text-blue">*</span>
           </label>
           <input
             id="contact-name"
@@ -115,7 +115,7 @@ export function ContactForm() {
         </div>
         <div>
           <label className="field-label" htmlFor="contact-email">
-            Email <span className="text-orange">*</span>
+            Email <span className="text-blue">*</span>
           </label>
           <input
             id="contact-email"
@@ -142,7 +142,7 @@ export function ContactForm() {
         </div>
         <div>
           <label className="field-label" htmlFor="contact-subject">
-            Subject <span className="text-orange">*</span>
+            Subject <span className="text-blue">*</span>
           </label>
           <input
             id="contact-subject"
@@ -156,7 +156,7 @@ export function ContactForm() {
 
       <div className="mt-5">
         <label className="field-label" htmlFor="contact-message">
-          Message <span className="text-orange">*</span>
+          Message <span className="text-blue">*</span>
         </label>
         <textarea
           id="contact-message"
@@ -192,11 +192,11 @@ export function ContactForm() {
           read the{" "}
           <Link
             href="/privacy-policy"
-            className="font-semibold text-navy underline decoration-slate-300 underline-offset-2 hover:text-orange"
+            className="font-semibold text-navy underline decoration-slate-300 underline-offset-2 hover:text-blue"
           >
             Privacy Policy
           </Link>
-          . <span className="text-orange">*</span>
+          . <span className="text-blue">*</span>
         </span>
       </label>
 

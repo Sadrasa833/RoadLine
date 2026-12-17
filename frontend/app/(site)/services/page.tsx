@@ -12,19 +12,30 @@ import {
 import { ServicesExplorer } from "@/components/services/services-explorer";
 import { CtaBand } from "@/components/ui/cta-band";
 import { PageHero } from "@/components/ui/page-hero";
+import { CATEGORY_DEFINITIONS } from "@/lib/catalog";
 import { getServices, getSettings } from "@/lib/server-api";
 
 export const metadata = {
-  title: "Towing, Recovery & Transport Services",
+  title: "Roadside Assistance, Towing & Transportation Services",
   description:
-    "Explore light-duty towing, heavy recovery, roadside assistance, flatbed transport, motorcycle, RV, equipment, and container transport services.",
+    "Explore SAM Services Group roadside assistance, towing services, and transportation up to 12,000 lb, including fuel delivery, tires, batteries, lockouts, flatbed towing, boats, containers, motorcycles, forklifts, machinery, and more.",
 };
 
-export default async function ServicesPage() {
-  const [services, settings] = await Promise.all([
+type PageProps = {
+  searchParams: Promise<{ category?: string }>;
+};
+
+export default async function ServicesPage({ searchParams }: PageProps) {
+  const [services, settings, query] = await Promise.all([
     getServices(),
     getSettings(),
+    searchParams,
   ]);
+  const initialCategory = CATEGORY_DEFINITIONS.some(
+    (category) => category.key === query.category,
+  )
+    ? (query.category as string)
+    : "all";
 
   return (
     <>
@@ -34,10 +45,10 @@ export default async function ServicesPage() {
           <>
             One team.
             <br />
-            <span className="text-orange">The right response.</span>
+            <span className="text-blue">The right service.</span>
           </>
         }
-        description="Every service starts with the details that determine the equipment, the approach, and the terms. Choose the closest fit; dispatch will confirm the rest."
+        description="Roadside assistance, towing services, and transportation up to 12,000 lb. Choose the closest fit; dispatch reviews the details and confirms availability, timing, and pricing."
         image="/images/service-flatbed.jpg"
         imageAlt="Flatbed tow truck prepared for vehicle transport"
         crumbs={[{ href: "/services", label: "Services" }]}
@@ -47,7 +58,10 @@ export default async function ServicesPage() {
             Start a request
             <ArrowRight className="h-4 w-4" />
           </Link>
-          <a href={`tel:${settings.primary_phone.replace(/[^\d+]/g, "")}`} className="btn btn-outline">
+          <a
+            href={`tel:${settings.primary_phone.replace(/[^\d+]/g, "")}`}
+            className="btn btn-outline"
+          >
             <PhoneCall className="h-4 w-4" />
             Call dispatch
           </a>
@@ -60,12 +74,12 @@ export default async function ServicesPage() {
             {
               icon: ClipboardList,
               title: "Tell us the situation",
-              body: "Vehicle, condition, pickup access, and destination.",
+              body: "Service-specific details, pickup location, and destination where relevant.",
             },
             {
               icon: MessageSquareText,
               title: "A person reviews it",
-              body: "Dispatch clarifies what affects equipment or timing.",
+              body: "Dispatch clarifies what affects equipment, timing, or access.",
             },
             {
               icon: Truck,
@@ -77,7 +91,7 @@ export default async function ServicesPage() {
               key={item.title}
               className="flex gap-4 border-line bg-white p-5 sm:border-r sm:last:border-r-0"
             >
-              <span className="font-display text-2xl font-semibold text-orange/60">
+              <span className="font-display text-2xl font-semibold text-blue/60">
                 0{index + 1}
               </span>
               <div>
@@ -100,21 +114,24 @@ export default async function ServicesPage() {
             <div className="max-w-2xl">
               <span className="eyebrow">Service directory</span>
               <h2 className="display-title mt-4 text-4xl text-navy sm:text-5xl">
-                Match the job to the capability.
+                Match the job to the service.
               </h2>
               <p className="mt-4 text-sm leading-7 text-slate-600">
-                Not every situation needs the same equipment. Use these
-                categories as a starting point, then tell dispatch what you are
-                actually dealing with.
+                Use the three categories as a starting point, then tell dispatch
+                what you are actually dealing with.
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Check className="h-4 w-4 text-orange" />
-              {services.length} configured service lines
+              <Check className="h-4 w-4 text-blue" />
+              {services.length} services across {CATEGORY_DEFINITIONS.length}{" "}
+              categories
             </div>
           </div>
 
-          <ServicesExplorer services={services} />
+          <ServicesExplorer
+            services={services}
+            initialCategory={initialCategory}
+          />
         </div>
       </section>
 
@@ -130,8 +147,9 @@ export default async function ServicesPage() {
             </h2>
             <p className="mt-5 max-w-lg text-sm leading-7 text-white/55">
               You do not need to diagnose the problem or know the equipment
-              class. Tell us what the vehicle is doing, where it is, and what
-              access looks like. Dispatch will work out the right service.
+              class. Tell us what the vehicle, item, or equipment is doing, where
+              it is, and what access looks like. Dispatch will work out the right
+              service.
             </p>
             <Link href="/request" className="btn btn-primary mt-8 clip-corner">
               Describe the situation

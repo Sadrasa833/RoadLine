@@ -1,10 +1,11 @@
-from django.conf import settings
-from rest_framework import serializers
+﻿from rest_framework import serializers
 
 from .models import CompanySettings, ContactMessage, Faq, Testimonial, WebsitePage
 
 
 class CompanySettingsSerializer(serializers.ModelSerializer):
+    full_address = serializers.SerializerMethodField()
+
     class Meta:
         model = CompanySettings
         fields = (
@@ -20,8 +21,11 @@ class CompanySettingsSerializer(serializers.ModelSerializer):
             "primary_phone",
             "emergency_phone",
             "email",
+            "street_address",
             "city",
             "region",
+            "postal_code",
+            "full_address",
             "service_region",
             "hours",
             "social_links",
@@ -29,12 +33,15 @@ class CompanySettingsSerializer(serializers.ModelSerializer):
             "is_configured",
         )
 
+    def get_full_address(self, instance):
+        return instance.full_address
+
     def to_representation(self, instance):
-        data = super().to_representation(instance)
-        if not settings.DEMO_CONTENT_ENABLED and not instance.is_configured:
-            for field in ("primary_phone", "emergency_phone", "email", "demo_notice"):
-                data[field] = ""
-        return data
+        # Contact details stored on the singleton are only ever seeded or
+        # entered by an operator. Never fabricate, and never hide the supplied
+        # SAM phone/address behind a demonstration-mode flag. Unknown fields
+        # (for example email or hours) stay blank.
+        return super().to_representation(instance)
 
 
 class FaqSerializer(serializers.ModelSerializer):

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const ACCESS_COOKIE = "roadline_access";
-const REFRESH_COOKIE = "roadline_refresh";
-const USER_COOKIE = "roadline_user";
+const ACCESS_COOKIE = "sam_access";
+const REFRESH_COOKIE = "sam_refresh";
+const USER_COOKIE = "sam_user";
 
 function sessionRole(request: NextRequest): string | null {
   const raw = request.cookies.get(USER_COOKIE)?.value;

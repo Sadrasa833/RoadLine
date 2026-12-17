@@ -3,11 +3,12 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.requests.models import ServiceRequest
+from apps.services.catalog import effective_category_key, effective_category_label
 
 
 class ExecutiveReportRowSerializer(serializers.ModelSerializer):
     service = serializers.CharField(source="service.title", read_only=True)
-    category = serializers.CharField(source="service.category", read_only=True)
+    category = serializers.SerializerMethodField()
     category_label = serializers.SerializerMethodField()
     paid_total = serializers.DecimalField(
         max_digits=12, decimal_places=2, read_only=True
@@ -37,8 +38,11 @@ class ExecutiveReportRowSerializer(serializers.ModelSerializer):
             "invoice_state",
         )
 
+    def get_category(self, obj):
+        return effective_category_key(obj.service)
+
     def get_category_label(self, obj):
-        return obj.service.get_category_display()
+        return effective_category_label(obj.service)
 
     def get_invoice_state(self, obj):
         paid = getattr(obj, "paid_total", Decimal("0.00")) or Decimal("0.00")

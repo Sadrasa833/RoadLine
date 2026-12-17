@@ -108,6 +108,11 @@ class ServiceRequest(BaseModel):
         default=VehicleCondition.UNKNOWN,
     )
     vehicle_details = models.TextField(blank=True)
+    service_details = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Conditional fields specific to the selected service.",
+    )
     pickup_address = models.CharField(max_length=250)
     pickup_city = models.CharField(max_length=100)
     pickup_postal_code = models.CharField(max_length=20, blank=True)
@@ -164,17 +169,36 @@ class ServiceRequest(BaseModel):
                 errors["scheduled_date"] = "Choose a scheduled date."
             elif self.scheduled_date < timezone.localdate():
                 errors["scheduled_date"] = "The scheduled date cannot be in the past."
-        if not self.destination_unknown:
-            if not self.destination_address:
-                errors["destination_address"] = "Enter the destination address."
-            if not self.destination_city:
-                errors["destination_city"] = "Enter the destination city."
         if not self.consent:
             errors["consent"] = "Consent is required to submit a service request."
+        if self.vehicle_type and self.vehicle_type not in dict(
+            self.VehicleType.choices
+        ):
+            errors["vehicle_type"] = "Choose a valid vehicle type."
         if self.vehicle_year and (
             self.vehicle_year < 1900 or self.vehicle_year > timezone.now().year + 1
         ):
             errors["vehicle_year"] = "Enter a valid vehicle year."
+
+        if self.service_id:
+            from apps.services.catalog import get_catalog_service, validate_request_details
+
+            if get_catalog_service(self.service.slug) is not None:
+                cleaned, conditional_errors = validate_request_details(
+                    self.service.slug,
+                    details=self.service_details,
+                    destination_address=self.destination_address,
+                    destination_city=self.destination_city,
+                    destination_unknown=self.destination_unknown,
+                    vehicle_type=self.vehicle_type,
+                )
+                if conditional_errors:
+                    errors.update(conditional_errors)
+                elif cleaned != (self.service_details or {}):
+                    # Do not silently mutate stored payloads during validation;
+                    # the serializer persists cleaned data and admin edits keep
+                    # history.
+                    self.service_details = cleaned
         if errors:
             raise ValidationError(errors)
 

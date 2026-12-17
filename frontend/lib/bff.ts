@@ -2,9 +2,9 @@ import type { cookies } from "next/headers";
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
-export const ACCESS_COOKIE = "roadline_access";
-export const REFRESH_COOKIE = "roadline_refresh";
-export const USER_COOKIE = "roadline_user";
+export const ACCESS_COOKIE = "sam_access";
+export const REFRESH_COOKIE = "sam_refresh";
+export const USER_COOKIE = "sam_user";
 
 export const API_BASE = (
   process.env.API_INTERNAL_URL ||

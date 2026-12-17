@@ -5,7 +5,7 @@ from apps.common.models import BaseModel
 
 
 class CompanySettings(BaseModel):
-    company_name = models.CharField(max_length=160, default="Roadline Towing & Transport")
+    company_name = models.CharField(max_length=160, default="SAM Services Group")
     legal_name = models.CharField(max_length=200, blank=True)
     tagline = models.CharField(max_length=200, blank=True)
     description = models.TextField(blank=True)
@@ -17,13 +17,17 @@ class CompanySettings(BaseModel):
     primary_phone = models.CharField(max_length=32, blank=True)
     emergency_phone = models.CharField(max_length=32, blank=True)
     email = models.EmailField(blank=True)
-    city = models.CharField(max_length=100, blank=True)
-    region = models.CharField(max_length=100, blank=True)
+    street_address = models.CharField(
+        max_length=200, blank=True, default="642 Sheppard Ave East"
+    )
+    city = models.CharField(max_length=100, blank=True, default="Toronto")
+    region = models.CharField(max_length=100, blank=True, default="Ontario")
+    postal_code = models.CharField(max_length=20, blank=True, default="M2K 1B9")
     service_region = models.CharField(max_length=160, blank=True)
     hours = models.JSONField(default=dict, blank=True)
     social_links = models.JSONField(default=dict, blank=True)
     notification_emails = models.JSONField(default=list, blank=True)
-    request_prefix = models.CharField(max_length=8, default="RDL")
+    request_prefix = models.CharField(max_length=8, default="SAM")
     demo_notice = models.CharField(max_length=300, blank=True)
     is_configured = models.BooleanField(
         default=False,
@@ -36,6 +40,23 @@ class CompanySettings(BaseModel):
 
     def __str__(self):
         return self.company_name
+
+    @property
+    def full_address(self):
+        region = (self.region or "").strip()
+        if region.lower() in {"ontario", "on"}:
+            region = "ON"
+        locality = " ".join(
+            part for part in (region, (self.postal_code or "").strip()) if part
+        )
+        city_line = ", ".join(
+            part for part in ((self.city or "").strip(), locality) if part
+        )
+        return ", ".join(
+            part
+            for part in ((self.street_address or "").strip(), city_line)
+            if part
+        )
 
     def save(self, *args, **kwargs):
         self.pk = self.__class__.objects.values_list("pk", flat=True).first()

@@ -40,6 +40,7 @@ class PublicVehicleSerializer(serializers.ModelSerializer):
             "specs",
             "availability",
             "is_featured",
+            "is_demo",
         )
 
     def get_image(self, obj):

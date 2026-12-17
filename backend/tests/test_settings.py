@@ -57,10 +57,10 @@ class ProductionSettingsValidationTests(SimpleTestCase):
                     "prod-9f4c72a1d8e6b3f0a2c5e7d1b4f6a8c0e2d4f6a8b0c2e4d6"
                     "f8a0b2c4d6e8"
                 ),
-                "DJANGO_ALLOWED_HOSTS": "roadline.example.com,backend",
-                "FRONTEND_URL": "https://roadline.example.com",
-                "CSRF_TRUSTED_ORIGINS": "https://roadline.example.com",
-                "CORS_ALLOWED_ORIGINS": "https://roadline.example.com",
+                "DJANGO_ALLOWED_HOSTS": "samservices.example.com,backend",
+                "FRONTEND_URL": "https://samservices.example.com",
+                "CSRF_TRUSTED_ORIGINS": "https://samservices.example.com",
+                "CORS_ALLOWED_ORIGINS": "https://samservices.example.com",
                 "SECURE_SSL_REDIRECT": "True",
                 "DJANGO_SECURE_COOKIES": "True",
                 "SECURE_HSTS_SECONDS": "31536000",
@@ -127,13 +127,13 @@ class ProductionSettingsValidationTests(SimpleTestCase):
 
     def test_production_rejects_http_frontend_and_csrf_origins(self):
         env = self.base_env()
-        env["FRONTEND_URL"] = "http://roadline.example.com"
+        env["FRONTEND_URL"] = "http://samservices.example.com"
         result = self.load_settings(env)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FRONTEND_URL", result.stderr)
 
         env = self.base_env()
-        env["CSRF_TRUSTED_ORIGINS"] = "http://roadline.example.com"
+        env["CSRF_TRUSTED_ORIGINS"] = "http://samservices.example.com"
         result = self.load_settings(env)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("CSRF_TRUSTED_ORIGINS", result.stderr)

@@ -9,7 +9,7 @@ import { getFaqs, getServices, getSettings } from "@/lib/server-api";
 export const metadata = {
   title: "Frequently Asked Questions",
   description:
-    "Answers about service requests, dispatch review, pricing, equipment, coverage, and what happens after you submit a towing request.",
+    "Answers about service requests, dispatch review, pricing, equipment, coverage, and what happens after you submit a request to SAM Services Group.",
 };
 
 export default async function FaqPage() {
@@ -27,7 +27,7 @@ export default async function FaqPage() {
           <>
             Clarity before
             <br />
-            <span className="text-orange">the call.</span>
+            <span className="text-blue">the call.</span>
           </>
         }
         description="How requests work, what dispatch reviews, and what the website does not promise. If your question is not here, call or send us a message."
@@ -50,13 +50,13 @@ export default async function FaqPage() {
 
           <aside className="space-y-4">
             <div className="bg-navy p-6 text-white">
-              <HelpCircle className="h-7 w-7 text-orange" />
+              <HelpCircle className="h-7 w-7 text-blue-soft" />
               <h3 className="mt-4 font-display text-2xl font-bold uppercase">
                 Still unsure?
               </h3>
               <p className="mt-2 text-sm leading-6 text-white/50">
-                Describe the vehicle and situation. Dispatch will answer based
-                on the actual details, not a generic script.
+                Describe the service, vehicle, item, or situation. Dispatch will
+                answer based on the actual details, not a generic script.
               </p>
               <a
                 href={`tel:${settings.primary_phone.replace(/[^\d+]/g, "")}`}
@@ -75,11 +75,11 @@ export default async function FaqPage() {
 
             <div className="border border-line bg-mist p-6">
               <p className="flex items-center gap-2 text-[0.64rem] font-bold uppercase tracking-[0.1em] text-navy">
-                <Search className="h-3.5 w-3.5 text-orange" />
+                <Search className="h-3.5 w-3.5 text-blue" />
                 Browse by service
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                {services.slice(0, 8).map((service) => (
+                {services.map((service) => (
                   <Link
                     key={service.slug}
                     href={`/services/${service.slug}`}
@@ -91,16 +91,11 @@ export default async function FaqPage() {
               </div>
               <Link
                 href="/services"
-                className="mt-5 inline-flex items-center gap-1 text-[0.66rem] font-bold uppercase tracking-[0.08em] text-navy hover:text-orange"
+                className="mt-5 inline-flex items-center gap-1 text-[0.66rem] font-bold uppercase tracking-[0.08em] text-navy hover:text-blue"
               >
                 All services
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-            </div>
-
-            <div className="border border-amber-200 bg-amber-50 p-5 text-[0.7rem] leading-5 text-amber-800">
-              These FAQs are editable demonstration content. Replace them with
-              answers reviewed by the operating company before launch.
             </div>
           </aside>
         </div>

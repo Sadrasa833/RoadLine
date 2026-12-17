@@ -34,7 +34,7 @@ export function LegalDocument({
         title={page.title}
         description={page.subtitle}
         image={image}
-        imageAlt="Roadline operations"
+        imageAlt="SAM Services Group legal document"
         compact
         crumbs={[{ href: `/${page.slug}`, label: page.title }]}
       />
@@ -43,7 +43,7 @@ export function LegalDocument({
         <div className="container-shell grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-16">
           <article className="border border-line bg-white p-6 sm:p-10">
             <div className="mb-8 flex flex-wrap items-center gap-3 border-b border-line pb-5">
-              <span className="grid h-9 w-9 place-items-center bg-mist text-orange">
+              <span className="grid h-9 w-9 place-items-center bg-mist text-blue">
                 <FileText className="h-4 w-4" />
               </span>
               <div>
@@ -84,7 +84,7 @@ export function LegalDocument({
               </p>
               <Link
                 href="/contact"
-                className="mt-3 inline-flex items-center gap-1.5 text-[0.66rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-orange"
+                className="mt-3 inline-flex items-center gap-1.5 text-[0.66rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-blue"
               >
                 Contact page
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -101,7 +101,7 @@ export function LegalDocument({
                     ? "/terms-and-conditions"
                     : "/privacy-policy"
                 }
-                className="mt-2 inline-flex items-center gap-1.5 text-[0.74rem] font-medium text-slate-500 transition hover:text-orange"
+                className="mt-2 inline-flex items-center gap-1.5 text-[0.74rem] font-medium text-slate-500 transition hover:text-blue"
               >
                 {page.slug === "privacy-policy"
                   ? "Terms & Conditions"

@@ -81,7 +81,7 @@ export function RevenueChart({
           </p>
         </div>
         <div className="flex items-center gap-2 text-[0.62rem] text-slate-400">
-          <span className="h-2 w-2 bg-orange" />
+          <span className="h-2 w-2 bg-blue" />
           Paid invoices by paid date
         </div>
       </div>
@@ -95,8 +95,8 @@ export function RevenueChart({
         >
           <defs>
             <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#f97316" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#f97316" stopOpacity="0.01" />
+              <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.01" />
             </linearGradient>
           </defs>
           {gridLines.map((ratio) => {
@@ -126,7 +126,7 @@ export function RevenueChart({
           <polyline
             points={line}
             fill="none"
-            stroke="#f97316"
+            stroke="#1D4ED8"
             strokeWidth="2.5"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -138,8 +138,8 @@ export function RevenueChart({
                 cx={x}
                 cy={y}
                 r={index === coordinates.length - 1 ? 4.5 : 2.5}
-                fill={index === coordinates.length - 1 ? "#f97316" : "#fff"}
-                stroke="#f97316"
+                fill={index === coordinates.length - 1 ? "#1D4ED8" : "#fff"}
+                stroke="#1D4ED8"
                 strokeWidth="2"
               >
                 <title>

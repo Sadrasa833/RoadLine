@@ -60,7 +60,7 @@ class ExecutiveDashboardTests(TestCase):
         cls.service_roadside = Service.objects.create(
             title="Roadside assist",
             slug="executive-roadside",
-            category=Service.Category.ROADSIDE,
+            category=Service.Category.ROADSIDE_ASSISTANCE,
             summary="Test roadside",
             description="Test roadside description",
         )

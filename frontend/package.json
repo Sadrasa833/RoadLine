@@ -1,5 +1,5 @@
 {
-  "name": "roadline-frontend",
+  "name": "sam-services-group-frontend",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -7,7 +7,7 @@
     "build": "next build && node scripts/prepare-standalone.mjs",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
-    "test:bff": "node --test tests/bff.test.mjs"
+    "test:bff": "node --test tests/bff.test.mjs tests/catalog.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.78.0",

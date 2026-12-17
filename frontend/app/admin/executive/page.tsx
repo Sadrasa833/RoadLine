@@ -273,7 +273,7 @@ function BarList({
           </div>
           <div className="mt-2 h-1.5 bg-slate-100">
             <div
-              className="h-full bg-orange"
+              className="h-full bg-blue"
               style={{ width: `${Math.max(row.share || 0, 1)}%` }}
             />
           </div>
@@ -296,7 +296,7 @@ function UtilizationDial({
       <div
         className="relative grid h-28 w-28 shrink-0 place-items-center rounded-full"
         style={{
-          background: `conic-gradient(#f97316 ${value}%, #edf1f5 0)`,
+          background: `conic-gradient(#1D4ED8 ${value}%, #edf1f5 0)`,
         }}
       >
         <div className="grid h-[4.8rem] w-[4.8rem] place-items-center rounded-full bg-white">
@@ -664,8 +664,8 @@ export default function ExecutiveDashboardPage() {
       <div className="no-print flex flex-col gap-4 border border-slate-200 bg-white p-5 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 bg-orange" />
-            <p className="text-[0.58rem] font-bold uppercase tracking-[0.16em] text-orange">
+            <span className="h-2 w-2 bg-blue" />
+            <p className="text-[0.58rem] font-bold uppercase tracking-[0.16em] text-blue">
               Executive intelligence
             </p>
           </div>
@@ -719,7 +719,7 @@ export default function ExecutiveDashboardPage() {
       <div className="no-print border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
           <div className="flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 text-orange" />
+            <CalendarDays className="h-4 w-4 text-blue" />
             <p className="text-[0.62rem] font-bold uppercase tracking-[0.12em] text-navy">
               Reporting period
             </p>
@@ -798,6 +798,9 @@ export default function ExecutiveDashboardPage() {
               {data.filters.services.map((service) => (
                 <option key={service.slug} value={service.slug}>
                   {service.title}
+                  {service.category_label
+                    ? ` · ${service.category_label}`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -972,7 +975,23 @@ export default function ExecutiveDashboardPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <Panel
+          title="Revenue by category"
+          description="Paid CAD invoices grouped by SAM service category. Historical services without an active category are grouped as legacy / uncategorized."
+        >
+          <BarList
+            empty="No paid invoices match these filters."
+            rows={financial.revenue_by_category.map((row) => ({
+              label: row.category_label,
+              value: formatMoney(row.revenue, data.currency),
+              share: row.share,
+              caption: `${row.invoices} invoice${
+                row.invoices === 1 ? "" : "s"
+              }${row.is_legacy ? " · legacy record" : ""}`,
+            }))}
+          />
+        </Panel>
         <Panel
           title="Revenue by service"
           description="Paid CAD invoices attributed to the request service."
@@ -985,7 +1004,7 @@ export default function ExecutiveDashboardPage() {
               share: row.share,
               caption: `${row.category_label} · ${row.invoices} invoice${
                 row.invoices === 1 ? "" : "s"
-              }`,
+              }${row.is_legacy ? " · legacy record" : ""}`,
             }))}
           />
         </Panel>
@@ -1014,7 +1033,7 @@ export default function ExecutiveDashboardPage() {
             label: "Active jobs",
             value: operations.active_jobs,
             detail: "Confirmed through in progress",
-            tone: "text-orange",
+            tone: "text-blue",
           },
           {
             label: "Awaiting review",
@@ -1382,7 +1401,7 @@ export default function ExecutiveDashboardPage() {
                   value={`${formatMoney(customer.revenue, data.currency)} · ${customer.completed_jobs} job${
                     customer.completed_jobs === 1 ? "" : "s"
                   }`}
-                  tone="bg-orange"
+                  tone="bg-blue"
                 />
               ))}
               {!customers.top_customers.length && (

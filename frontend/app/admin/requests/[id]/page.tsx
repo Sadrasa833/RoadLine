@@ -48,6 +48,7 @@ import {
   formatMoney,
   humanizeStatus,
 } from "@/lib/utils";
+import { getCatalogService } from "@/lib/catalog";
 
 type DetailForm = {
   priority: string;
@@ -391,6 +392,15 @@ export default function AdminRequestDetailPage() {
     [request.vehicle_year, request.vehicle_make, request.vehicle_model]
       .filter(Boolean)
       .join(" ") || humanizeStatus(request.vehicle_type || "");
+  const hasDestination = Boolean(
+    request.destination_address ||
+      request.destination_city ||
+      request.destination_postal_code,
+  );
+  const catalogSpec = getCatalogService(request.service_slug || "");
+  const serviceDetails = Object.entries(request.service_details || {}).filter(
+    ([, value]) => value !== null && value !== undefined && String(value).trim(),
+  );
 
   return (
     <div className="space-y-5">
@@ -440,7 +450,7 @@ export default function AdminRequestDetailPage() {
       )}
 
       <section className="relative overflow-hidden border border-slate-200 bg-white">
-        <div className="absolute inset-y-0 left-0 w-1 bg-orange" />
+        <div className="absolute inset-y-0 left-0 w-1 bg-blue" />
         <div className="p-5 sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
@@ -448,7 +458,7 @@ export default function AdminRequestDetailPage() {
                 <button
                   type="button"
                   onClick={copyReference}
-                  className="inline-flex items-center gap-2 font-mono text-sm font-bold text-blue transition hover:text-orange"
+                  className="inline-flex items-center gap-2 font-mono text-sm font-bold text-blue transition hover:text-blue"
                   title="Copy reference"
                 >
                   {request.reference}
@@ -465,7 +475,7 @@ export default function AdminRequestDetailPage() {
                     request.priority === "urgent"
                       ? "bg-red-50 text-red-700 ring-red-200"
                       : request.priority === "high"
-                        ? "bg-orange/10 text-orange ring-orange/20"
+                        ? "bg-blue/10 text-blue ring-blue/20"
                         : "bg-slate-100 text-slate-500 ring-slate-200",
                   )}
                 >
@@ -475,6 +485,30 @@ export default function AdminRequestDetailPage() {
               <h2 className="mt-3 font-display text-3xl font-bold uppercase leading-tight text-navy sm:text-4xl">
                 {request.service}
               </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {request.service_category_label && (
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[0.56rem] font-bold uppercase tracking-[0.07em] ring-1",
+                      request.service_is_legacy
+                        ? "bg-amber-50 text-amber-800 ring-amber-200"
+                        : "bg-blue-tint text-blue ring-blue/20",
+                    )}
+                  >
+                    {request.service_category_label}
+                  </span>
+                )}
+                {request.service_is_legacy && (
+                  <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[0.56rem] font-bold uppercase tracking-[0.07em] text-amber-800 ring-1 ring-amber-200">
+                    Legacy service record
+                  </span>
+                )}
+                {request.service_slug && (
+                  <span className="font-mono text-[0.6rem] text-slate-400">
+                    {request.service_slug}
+                  </span>
+                )}
+              </div>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.68rem] text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <Clock3 className="h-3.5 w-3.5" />
@@ -566,7 +600,7 @@ export default function AdminRequestDetailPage() {
 
           <section className="border border-slate-200 bg-white">
             <div className="border-b border-slate-200 px-5 py-4">
-              <h3 className="text-sm font-bold text-navy">Route & vehicle</h3>
+              <h3 className="text-sm font-bold text-navy">Route & service details</h3>
             </div>
             <div className="grid gap-5 p-5 sm:grid-cols-2">
               <div className="border border-slate-200 bg-slate-50 p-4">
@@ -585,13 +619,15 @@ export default function AdminRequestDetailPage() {
                 </p>
               </div>
               <div className="border border-slate-200 bg-slate-50 p-4">
-                <p className="flex items-center gap-1.5 text-[0.56rem] font-bold uppercase tracking-[0.1em] text-orange">
+                <p className="flex items-center gap-1.5 text-[0.56rem] font-bold uppercase tracking-[0.1em] text-blue">
                   <MapPin className="h-3 w-3" />
                   Destination
                 </p>
-                {request.destination_unknown ? (
+                {request.destination_unknown || !hasDestination ? (
                   <p className="mt-2 text-sm font-semibold text-slate-500">
-                    Destination not set
+                    {request.destination_unknown
+                      ? "Destination not set"
+                      : "Not provided for this service"}
                   </p>
                 ) : (
                   <>
@@ -607,25 +643,61 @@ export default function AdminRequestDetailPage() {
                   </>
                 )}
               </div>
-              <DetailItem
-                label="Vehicle"
-                icon={Truck}
-                value={
-                  <>
-                    {vehicleDescription}
-                    {request.vehicle_condition && (
-                      <p className="mt-1 text-xs text-slate-400">
-                        Condition:{" "}
-                        {humanizeStatus(request.vehicle_condition)}
-                      </p>
-                    )}
-                  </>
-                }
-              />
-              <DetailItem
-                label="Vehicle details"
-                value={request.vehicle_details}
-              />
+              {(vehicleDescription || request.vehicle_details) && (
+                <DetailItem
+                  label="Vehicle"
+                  icon={Truck}
+                  value={
+                    <>
+                      {vehicleDescription}
+                      {request.vehicle_condition && (
+                        <p className="mt-1 text-xs text-slate-400">
+                          Condition:{" "}
+                          {humanizeStatus(request.vehicle_condition)}
+                        </p>
+                      )}
+                    </>
+                  }
+                />
+              )}
+              {request.vehicle_details && (
+                <DetailItem
+                  label="Vehicle details"
+                  value={request.vehicle_details}
+                />
+              )}
+            </div>
+            <div className="border-t border-slate-200 px-5 py-4">
+              <p className="text-[0.56rem] font-bold uppercase tracking-[0.1em] text-slate-400">
+                Service-specific fields
+              </p>
+              {serviceDetails.length > 0 ? (
+                <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {serviceDetails.map(([key, value]) => {
+                    const label =
+                      catalogSpec?.detail_fields[key]?.label ||
+                      humanizeStatus(key);
+                    return (
+                      <div
+                        key={key}
+                        className="border border-slate-100 bg-slate-50/60 p-3"
+                      >
+                        <dt className="text-[0.58rem] font-bold uppercase tracking-[0.08em] text-slate-400">
+                          {label}
+                        </dt>
+                        <dd className="mt-1 whitespace-pre-wrap text-xs font-medium text-navy">
+                          {String(value)}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              ) : (
+                <p className="mt-2 text-xs text-slate-400">
+                  No condition-specific service fields were recorded for this
+                  request.
+                </p>
+              )}
             </div>
           </section>
 
@@ -674,7 +746,7 @@ export default function AdminRequestDetailPage() {
               <button
                 type="button"
                 onClick={() => setQuoteOpen((value) => !value)}
-                className="inline-flex items-center gap-1 text-[0.62rem] font-bold uppercase tracking-[0.06em] text-blue hover:text-orange"
+                className="inline-flex items-center gap-1 text-[0.62rem] font-bold uppercase tracking-[0.06em] text-blue hover:text-blue"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New quote

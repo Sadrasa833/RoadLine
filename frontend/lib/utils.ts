@@ -47,8 +47,8 @@ export const statusTone: Record<string, string> = {
   quoted: "bg-violet-50 text-violet-700 ring-violet-200",
   confirmed: "bg-teal-50 text-teal-700 ring-teal-200",
   driver_assigned: "bg-indigo-50 text-indigo-700 ring-indigo-200",
-  en_route: "bg-orange-50 text-orange-700 ring-orange-200",
-  in_progress: "bg-orange-50 text-orange-700 ring-orange-200",
+  en_route: "bg-blue-50 text-blue-700 ring-blue-200",
+  in_progress: "bg-blue-50 text-blue-700 ring-blue-200",
   completed: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   cancelled: "bg-slate-100 text-slate-600 ring-slate-200",
 };

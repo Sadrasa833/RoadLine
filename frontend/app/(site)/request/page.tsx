@@ -13,9 +13,9 @@ import { PageHero } from "@/components/ui/page-hero";
 import { getServices, getSettings } from "@/lib/server-api";
 
 export const metadata = {
-  title: "Request a Tow or Transport Service",
+  title: "Request Service",
   description:
-    "Submit a towing, recovery, roadside, or transport request. Dispatch reviews every request before confirming availability and pricing.",
+    "Submit a roadside assistance, towing, or transportation request to SAM Services Group. Dispatch reviews every request before confirming availability and pricing.",
 };
 
 type PageProps = {
@@ -37,22 +37,22 @@ export default async function RequestPage({ searchParams }: PageProps) {
           <>
             Start with the
             <br />
-            <span className="text-orange">details.</span>
+            <span className="text-blue">details.</span>
           </>
         }
-        description="A structured intake helps dispatch understand the vehicle, access, and destination before a plan is confirmed. Submitting is free and does not commit you to service."
-        image="/images/service-light-duty.jpg"
-        imageAlt="Light-duty tow truck responding to a vehicle"
+        description="A structured intake helps dispatch understand the service, vehicle or item, access, and destination before a plan is confirmed. Submitting is free and does not commit you to service."
+        image="/images/service-flatbed.jpg"
+        imageAlt="Flatbed tow truck prepared for a service request"
         compact
         crumbs={[{ href: "/request", label: "Request service" }]}
       >
         <div className="flex flex-wrap items-center gap-4 text-[0.68rem] text-white/55">
           <span className="inline-flex items-center gap-2">
-            <Check className="h-3.5 w-3.5 text-orange" />
+            <Check className="h-3.5 w-3.5 text-blue-soft" />
             No payment collected online
           </span>
           <span className="inline-flex items-center gap-2">
-            <Check className="h-3.5 w-3.5 text-orange" />
+            <Check className="h-3.5 w-3.5 text-blue-soft" />
             Not a confirmed booking
           </span>
           <Link
@@ -78,7 +78,7 @@ export default async function RequestPage({ searchParams }: PageProps) {
             <div className="relative overflow-hidden bg-navy p-6 text-white">
               <div className="absolute inset-0 blueprint-grid opacity-40" />
               <div className="relative">
-                <span className="grid h-10 w-10 place-items-center bg-orange">
+                <span className="grid h-10 w-10 place-items-center bg-blue">
                   <Phone className="h-4 w-4" />
                 </span>
                 <h2 className="mt-5 font-display text-2xl font-bold uppercase leading-tight">
@@ -90,7 +90,7 @@ export default async function RequestPage({ searchParams }: PageProps) {
                 </p>
                 <a
                   href={`tel:${settings.primary_phone.replace(/[^\d+]/g, "")}`}
-                  className="mt-5 flex items-center justify-center gap-2 bg-white px-4 py-3 text-sm font-bold text-navy transition hover:bg-orange hover:text-white"
+                  className="mt-5 flex items-center justify-center gap-2 bg-white px-4 py-3 text-sm font-bold text-navy transition hover:bg-blue hover:text-white"
                 >
                   <Phone className="h-4 w-4" />
                   {settings.primary_phone}
@@ -100,7 +100,7 @@ export default async function RequestPage({ searchParams }: PageProps) {
 
             <div className="border border-line bg-white p-6">
               <p className="flex items-center gap-2 text-[0.62rem] font-bold uppercase tracking-[0.12em] text-navy">
-                <Truck className="h-4 w-4 text-orange" />
+                <Truck className="h-4 w-4 text-blue" />
                 What happens next
               </p>
               <ol className="mt-5 space-y-4">
@@ -111,7 +111,7 @@ export default async function RequestPage({ searchParams }: PageProps) {
                   "Equipment is assigned only after confirmation.",
                 ].map((item, index) => (
                   <li key={item} className="flex items-start gap-3">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line font-display text-[0.65rem] font-bold text-orange">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line font-display text-[0.65rem] font-bold text-blue">
                       {index + 1}
                     </span>
                     <span className="text-[0.75rem] leading-5 text-slate-500">
@@ -128,23 +128,17 @@ export default async function RequestPage({ searchParams }: PageProps) {
                 Before you submit
               </p>
               <p className="mt-3 text-[0.75rem] leading-6 text-slate-500">
-                Have the vehicle details, exact location, destination, and a
-                reachable phone number ready. Photos are not requested by this
-                form but may be useful when dispatch calls.
+                The form asks only for details relevant to the selected service,
+                plus your pickup location and a reachable phone number. Have
+                vehicle, equipment, or load details ready where they apply.
               </p>
               <Link
                 href="/contact"
-                className="mt-4 inline-flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-orange"
+                className="mt-4 inline-flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-blue"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 Ask a question first
               </Link>
-            </div>
-
-            <div className="border border-amber-200 bg-amber-50 p-4 text-[0.68rem] leading-5 text-amber-800">
-              Demonstration form. Request handling, pricing, and service
-              availability must be validated by the operating company before
-              launch.
             </div>
           </aside>
         </div>

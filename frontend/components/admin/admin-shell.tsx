@@ -119,9 +119,9 @@ export function AdminShell({
 
   if (!user) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#f4f6f8]">
+      <div className="grid min-h-screen place-items-center bg-mist">
         <div className="flex items-center gap-3 text-sm text-slate-500">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-orange" />
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-blue" />
           Checking your session...
         </div>
       </div>
@@ -129,7 +129,7 @@ export function AdminShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f6f8]">
+    <div className="min-h-screen bg-mist">
       {menuOpen && (
         <button
           type="button"
@@ -183,11 +183,11 @@ export function AdminShell({
                   <item.icon
                     className={cn(
                       "h-4 w-4",
-                      active ? "text-orange" : "text-white/30 group-hover:text-white/60",
+                      active ? "text-blue" : "text-white/30 group-hover:text-white/60",
                     )}
                   />
                   {item.label}
-                  {active && <span className="ml-auto h-1.5 w-1.5 bg-orange" />}
+                  {active && <span className="ml-auto h-1.5 w-1.5 bg-blue" />}
                 </Link>
               );
             })}
@@ -196,12 +196,12 @@ export function AdminShell({
 
         <div className="mt-auto p-4">
           <div className="border border-white/10 bg-white/[0.03] p-4">
-            <p className="text-[0.55rem] font-bold uppercase tracking-[0.14em] text-orange">
-              Demonstration
+            <p className="text-[0.55rem] font-bold uppercase tracking-[0.14em] text-blue">
+              SAM Operations
             </p>
             <p className="mt-2 text-[0.65rem] leading-5 text-white/35">
-              Records are sample content. Verify workflows and permissions
-              before production use.
+              Review service requests, assignments, fleet records, and
+              executive reporting.
             </p>
           </div>
           <Link

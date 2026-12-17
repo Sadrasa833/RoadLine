@@ -28,7 +28,7 @@ class TrackingOtpTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_content", verbosity=0)
-        cls.service = Service.objects.get(slug="light-duty-towing")
+        cls.service = Service.objects.get(slug="fuel-delivery")
 
     def setUp(self):
         cache.clear()
@@ -47,6 +47,7 @@ class TrackingOtpTests(TestCase):
             "customer_email": "alex.morgan@example.com",
             "customer_notes": "Private customer note",
             "internal_notes": "Private dispatch note",
+            "service_details": {"fuel_type": "regular"},
             "request_type": ServiceRequest.RequestType.IMMEDIATE,
             "consent": True,
         }
@@ -86,7 +87,7 @@ class TrackingOtpTests(TestCase):
         request_obj = self.make_request()
         known = self.request_code(request_obj.reference)
         mail.outbox.clear()
-        unknown = self.request_code("RDL-2026-AAAAA-BBBBB")
+        unknown = self.request_code("SAM-2026-AAAAA-BBBBB")
 
         self.assertEqual(known.status_code, 202)
         self.assertEqual(unknown.status_code, 202)
@@ -240,7 +241,7 @@ class TrackingOtpTests(TestCase):
         self.assertNotIn("Other Customer", cross.content.decode())
 
     def test_verify_unknown_reference_is_generic(self):
-        response = self.verify_code("RDL-2026-AAAAA-BBBBB", "000000")
+        response = self.verify_code("SAM-2026-AAAAA-BBBBB", "000000")
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
@@ -249,9 +250,9 @@ class TrackingOtpTests(TestCase):
 
     def test_otp_request_rate_limit_by_ip(self):
         for index in range(5):
-            response = self.request_code(f"RDL-2026-AAAA{index}-BBBBB")
+            response = self.request_code(f"SAM-2026-AAAA{index}-BBBBB")
             self.assertEqual(response.status_code, 202)
-        blocked = self.request_code("RDL-2026-AAAA9-BBBBB")
+        blocked = self.request_code("SAM-2026-AAAA9-BBBBB")
 
         self.assertEqual(blocked.status_code, 429)
         self.assertEqual(blocked.json()["error"]["code"], "RATE_LIMITED")
@@ -270,7 +271,7 @@ class TrackingOtpTests(TestCase):
         self.assertEqual(blocked.status_code, 429)
 
     def test_verify_rate_limit(self):
-        reference = "RDL-2026-AAAAA-BBBBB"
+        reference = "SAM-2026-AAAAA-BBBBB"
         for _ in range(20):
             response = self.verify_code(reference, "000000")
             self.assertEqual(response.status_code, 400)
@@ -282,16 +283,16 @@ class TrackingOtpTests(TestCase):
     def test_verify_rate_limit_by_ip_across_different_references(self):
         for index in range(20):
             response = self.verify_code(
-                f"RDL-2026-AAAA{index}-BBBBB", "000000"
+                f"SAM-2026-AAAA{index}-BBBBB", "000000"
             )
             self.assertEqual(response.status_code, 400)
-        blocked = self.verify_code("RDL-2026-AAAA9-BBBBB", "000000")
+        blocked = self.verify_code("SAM-2026-AAAA9-BBBBB", "000000")
 
         self.assertEqual(blocked.status_code, 429)
         self.assertEqual(blocked.json()["error"]["code"], "RATE_LIMITED")
 
     def test_verify_reference_rate_limit_across_ips(self):
-        reference = "RDL-2026-AAAAA-BBBBB"
+        reference = "SAM-2026-AAAAA-BBBBB"
         for index in range(20):
             response = self.verify_code(
                 reference, "000000", REMOTE_ADDR=f"198.51.100.{index + 10}"
@@ -401,7 +402,7 @@ class TrackingOtpTests(TestCase):
         self.assertNotIn("123456", first_hash)
 
     def test_reference_throttle_cache_key_hides_the_reference(self):
-        reference = "RDL-2026-PRIVATE-REF"
+        reference = "SAM-2026-PRIVATE-REF"
         throttle = TrackingOtpReferenceThrottle()
         request = APIRequestFactory().post("/api/v1/requests/x/verification/")
         view = SimpleNamespace(kwargs={"reference": reference})

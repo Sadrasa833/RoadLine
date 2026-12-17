@@ -6,33 +6,37 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Roadline Towing & Transport | Towing, Recovery & Transport",
-    template: "%s | Roadline Towing & Transport",
+    default: "SAM Services Group | Roadside Assistance, Towing & Transportation",
+    template: "%s | SAM Services Group",
   },
   description:
-    "Request light-duty towing, heavy recovery, roadside assistance, and specialized transport from one coordinated dispatch team.",
+    "Request roadside assistance, towing, and transportation services from SAM Services Group at 642 Sheppard Ave East, Toronto, ON M2K 1B9. Call 647-581-0088.",
   keywords: [
-    "towing",
     "roadside assistance",
-    "heavy recovery",
+    "towing",
+    "transportation",
+    "fuel delivery",
+    "tire services",
+    "battery services",
+    "lockouts",
     "flatbed towing",
-    "vehicle transport",
-    "Ontario towing",
+    "Toronto",
+    "Ontario",
   ],
   openGraph: {
     type: "website",
     locale: "en_CA",
-    siteName: "Roadline Towing & Transport",
-    title: "Roadline Towing & Transport",
+    siteName: "SAM Services Group",
+    title: "SAM Services Group | Roadside Assistance, Towing & Transportation",
     description:
-      "Capable equipment. Careful operators. Clear communication. Request towing, recovery, or specialized transport.",
+      "Roadside assistance, towing services, and transportation up to 12,000 lb. Call 647-581-0088 or submit a request online.",
     images: [{ url: "/images/hero-tow-truck.jpg", width: 1600, height: 1067 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Roadline Towing & Transport",
+    title: "SAM Services Group",
     description:
-      "Towing, recovery, roadside support, and specialized transport coordinated by real people.",
+      "Roadside assistance, towing, and transportation services. Call 647-581-0088.",
     images: ["/images/hero-tow-truck.jpg"],
   },
   robots: {
@@ -42,7 +46,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#101C2C",
+  themeColor: "#0F2744",
   width: "device-width",
   initialScale: 1,
 };

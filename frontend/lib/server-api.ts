@@ -44,20 +44,23 @@ const FORWARDED_PROTO_HEADERS: Record<string, string> =
     : {};
 
 const UNAVAILABLE_SETTINGS: CompanySettings = {
-  company_name: "Roadline Towing & Transport",
-  legal_name: "Roadline Towing & Transport",
+  company_name: "SAM Services Group",
+  legal_name: "SAM Services Group",
   tagline: "",
   description: "",
   hero_eyebrow: "",
-  hero_title: "Towing, recovery, and transport",
+  hero_title: "Roadside assistance, towing, and transportation.",
   hero_highlight: "",
   hero_subtitle: "",
   hero_image_url: "/images/hero-tow-truck.jpg",
-  primary_phone: "",
+  primary_phone: "647-581-0088",
   emergency_phone: "",
   email: "",
-  city: "",
-  region: "",
+  street_address: "642 Sheppard Ave East",
+  city: "Toronto",
+  region: "Ontario",
+  postal_code: "M2K 1B9",
+  full_address: "642 Sheppard Ave East, Toronto, ON M2K 1B9",
   service_region: "",
   hours: {},
   social_links: {},
@@ -118,7 +121,7 @@ export async function getService(slug: string): Promise<ServiceDetail | null> {
 
 export async function getFeaturedServices(): Promise<ServiceSummary[]> {
   const services = await getServices();
-  return services.filter((service) => service.featured).slice(0, 6);
+  return services.filter((service) => service.featured);
 }
 
 export async function getVehicles(): Promise<Vehicle[]> {
@@ -145,9 +148,21 @@ export async function getFaqs(serviceSlug?: string): Promise<Faq[]> {
   const faqs = results(data);
   if (faqs.length) return faqs;
   if (!DEMO_FALLBACK_ENABLED) return [];
-  return serviceSlug
-    ? FALLBACK_FAQS.map((faq) => ({ ...faq, service_slug: serviceSlug }))
-    : FALLBACK_FAQS;
+  if (serviceSlug) {
+    const service = await request<ServiceDetail>(`/services/${serviceSlug}/`);
+    if (service?.faqs?.length) {
+      return service.faqs.map((faq, index) => ({
+        id: faq.id,
+        question: faq.question,
+        answer: faq.answer,
+        category: "service",
+        service_slug: serviceSlug,
+        sort_order: (index + 1) * 10,
+      }));
+    }
+    return [];
+  }
+  return FALLBACK_FAQS;
 }
 
 export async function getTestimonials(): Promise<Testimonial[]> {

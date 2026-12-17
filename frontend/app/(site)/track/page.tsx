@@ -8,7 +8,7 @@ import { getSettings } from "@/lib/server-api";
 export const metadata = {
   title: "Track a Service Request",
   description:
-    "Look up the status of an existing towing, recovery, or transport request using the reference number provided at submission.",
+    "Look up the status of an existing SAM Services Group roadside assistance, towing, or transportation request using the reference number provided at submission.",
 };
 
 type PageProps = {
@@ -26,12 +26,12 @@ export default async function TrackPage({ searchParams }: PageProps) {
           <>
             Know where
             <br />
-            <span className="text-orange">things stand.</span>
+            <span className="text-blue">things stand.</span>
           </>
         }
         description="Use the reference number from your submitted request plus the phone number or email on the request to view its current status. Contact details are masked on this public page."
         image="/images/service-accident.jpg"
-        imageAlt="Vehicle recovery scene"
+        imageAlt="Roadside assistance vehicle at the side of the road"
         compact
         crumbs={[{ href: "/track", label: "Track request" }]}
       />
@@ -45,7 +45,7 @@ export default async function TrackPage({ searchParams }: PageProps) {
 
           <aside className="space-y-4 lg:sticky lg:top-28">
             <div className="bg-navy p-6 text-white">
-              <ShieldCheck className="h-6 w-6 text-orange" />
+              <ShieldCheck className="h-6 w-6 text-blue-soft" />
               <h2 className="mt-4 font-display text-2xl font-bold uppercase">
                 A status is not a dispatch promise.
               </h2>
@@ -68,12 +68,12 @@ export default async function TrackPage({ searchParams }: PageProps) {
                 Don&apos;t have a reference?
               </p>
               <p className="mt-2 text-[0.75rem] leading-6 text-slate-500">
-                Check the confirmation screen or email provided at submission.
+                Check the confirmation screen or message provided at submission.
                 If you still cannot find it, call dispatch.
               </p>
               <Link
                 href="/request"
-                className="mt-4 inline-flex items-center gap-1.5 text-[0.66rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-orange"
+                className="mt-4 inline-flex items-center gap-1.5 text-[0.66rem] font-bold uppercase tracking-[0.08em] text-navy transition hover:text-blue"
               >
                 Start a new request
                 <ArrowRight className="h-3.5 w-3.5" />

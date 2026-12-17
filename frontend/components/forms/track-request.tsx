@@ -174,7 +174,7 @@ export function TrackRequest({
                   setReference(event.target.value.toUpperCase());
                   if (codeRequested) resetLookup();
                 }}
-                placeholder="e.g. RDL-2026-ABCDE-12345"
+                placeholder="e.g. SAM-2026-ABCDE-12345"
                 autoComplete="off"
                 spellCheck={false}
                 readOnly={codeRequested}
@@ -287,7 +287,7 @@ export function TrackRequest({
             <div className="absolute inset-0 blueprint-grid opacity-30" />
             <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-[0.6rem] font-bold uppercase tracking-[0.15em] text-orange">
+                <p className="text-[0.6rem] font-bold uppercase tracking-[0.15em] text-blue">
                   {record.service}
                 </p>
                 <h2 className="mt-2 font-display text-3xl font-bold uppercase tracking-wide sm:text-4xl">
@@ -342,7 +342,7 @@ export function TrackRequest({
                             className={cn(
                               "absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2",
                               index <= currentIndex
-                                ? "bg-orange"
+                                ? "bg-blue"
                                 : "bg-slate-200",
                             )}
                           />
@@ -351,9 +351,9 @@ export function TrackRequest({
                           className={cn(
                             "relative z-10 grid h-8 w-8 place-items-center rounded-full border-2 bg-white",
                             complete
-                              ? "border-orange bg-orange text-white"
+                              ? "border-blue bg-blue text-white"
                               : current
-                                ? "border-orange text-orange ring-4 ring-orange/10"
+                                ? "border-blue text-blue ring-4 ring-blue/10"
                                 : "border-slate-200 text-slate-300",
                           )}
                         >
@@ -381,7 +381,7 @@ export function TrackRequest({
                 </div>
               </div>
               <div className="mt-4 flex items-center gap-2 bg-mist px-3 py-2.5 text-[0.68rem] text-slate-500">
-                <Clock3 className="h-3.5 w-3.5 text-orange" />
+                <Clock3 className="h-3.5 w-3.5 text-blue" />
                 Last updated {formatDateTime(record.updated_at)}
               </div>
             </div>
@@ -448,9 +448,9 @@ export function TrackRequest({
                 </p>
                 <a
                   href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                  className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-navy transition hover:text-orange"
+                  className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-navy transition hover:text-blue"
                 >
-                  <Phone className="h-4 w-4 text-orange" />
+                  <Phone className="h-4 w-4 text-blue" />
                   {phone}
                 </a>
               </div>

@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.core.management import call_command
 from django.db import close_old_connections, connection, transaction
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
@@ -238,12 +239,8 @@ class AssignmentConcurrencyTests(TransactionTestCase):
 class CustomerIdentityConcurrencyTests(TransactionTestCase):
     def setUp(self):
         cache.clear()
-        self.service = Service.objects.create(
-            title="Customer Identity Towing",
-            slug="customer-identity-towing",
-            summary="Test service",
-            description="Test service",
-        )
+        call_command("seed_content", verbosity=0)
+        self.service = Service.objects.get(slug="fuel-delivery")
 
     def payload(self, client_request_id):
         return {
@@ -251,7 +248,7 @@ class CustomerIdentityConcurrencyTests(TransactionTestCase):
             "vehicle_type": "car",
             "pickup_address": "1 Identity Way",
             "pickup_city": "Toronto",
-            "destination_unknown": True,
+            "service_details": {"fuel_type": "regular"},
             "customer_name": "Alex Morgan",
             "customer_phone": "+1 (416) 555-0198",
             "customer_email": "Alex.Morgan@Example.com",

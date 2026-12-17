@@ -2,21 +2,31 @@
 
 import { useState } from "react";
 
-import { SERVICE_CATEGORY_LABELS } from "@/lib/content";
+import { CATEGORY_DEFINITIONS } from "@/lib/catalog";
 import type { ServiceSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ServiceCard } from "@/components/ui/service-card";
 
 const filters = [
   { value: "all", label: "All services" },
-  { value: "towing", label: "Towing" },
-  { value: "roadside", label: "Roadside" },
-  { value: "recovery", label: "Recovery" },
-  { value: "transport", label: "Transport" },
+  ...CATEGORY_DEFINITIONS.map((category) => ({
+    value: category.key,
+    label: category.label,
+  })),
 ];
 
-export function ServicesExplorer({ services }: { services: ServiceSummary[] }) {
-  const [active, setActive] = useState("all");
+export function ServicesExplorer({
+  services,
+  initialCategory = "all",
+}: {
+  services: ServiceSummary[];
+  initialCategory?: string;
+}) {
+  const [active, setActive] = useState(
+    filters.some((filter) => filter.value === initialCategory)
+      ? initialCategory
+      : "all",
+  );
   const visible =
     active === "all"
       ? services
@@ -43,7 +53,7 @@ export function ServicesExplorer({ services }: { services: ServiceSummary[] }) {
                   : "border border-line bg-white text-slate-500 hover:border-slate-300 hover:text-navy",
               )}
             >
-              {SERVICE_CATEGORY_LABELS[filter.value] || filter.label}
+              {filter.label}
               <span
                 className={cn(
                   "font-display text-xs",
@@ -56,6 +66,15 @@ export function ServicesExplorer({ services }: { services: ServiceSummary[] }) {
           );
         })}
       </div>
+
+      {active !== "all" && (
+        <p className="mt-5 max-w-3xl text-sm leading-6 text-slate-500">
+          {
+            CATEGORY_DEFINITIONS.find((item) => item.key === active)
+              ?.description
+          }
+        </p>
+      )}
 
       <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {visible.map((service, index) => (

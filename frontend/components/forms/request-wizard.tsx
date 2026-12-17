@@ -22,6 +22,13 @@ import {
 
 import { PUBLIC_API_URL } from "@/lib/client-api";
 import { PRIVACY_VERSION } from "@/lib/content";
+import {
+  CATEGORY_DEFINITIONS,
+  getCatalogService,
+  validateServiceDetails,
+  type CatalogServiceSpec,
+  type FieldDefinition,
+} from "@/lib/catalog";
 import type { RequestReceipt, ServiceSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ServiceIcon } from "@/components/ui/service-icon";
@@ -34,6 +41,7 @@ type FormData = {
   vehicle_year: string;
   vehicle_condition: string;
   vehicle_details: string;
+  service_details: Record<string, string>;
   pickup_address: string;
   pickup_city: string;
   pickup_postal_code: string;
@@ -53,17 +61,42 @@ type FormData = {
   company_website: string;
 };
 
-type Errors = Partial<Record<keyof FormData | "form", string>>;
+type FormErrors = Partial<
+  Record<
+    | "service_slug"
+    | "vehicle_type"
+    | "vehicle_year"
+    | "vehicle_condition"
+    | "pickup_address"
+    | "pickup_city"
+    | "destination_address"
+    | "destination_city"
+    | "customer_name"
+    | "customer_phone"
+    | "customer_email"
+    | "scheduled_date"
+    | "scheduled_time_window"
+    | "consent"
+    | "form",
+    string
+  >
+>;
 
-const steps = [
-  { label: "Service", icon: Truck },
-  { label: "Vehicle", icon: ClipboardCheck },
-  { label: "Pickup", icon: MapPin },
-  { label: "Destination", icon: MapPin },
-  { label: "Contact", icon: UserRound },
-  { label: "Schedule", icon: CalendarDays },
-  { label: "Review", icon: Search },
-];
+type StepKey =
+  | "service"
+  | "details"
+  | "vehicle"
+  | "pickup"
+  | "destination"
+  | "contact"
+  | "schedule"
+  | "review";
+
+type StepDefinition = {
+  key: StepKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+};
 
 const vehicleTypes = [
   ["car", "Car"],
@@ -85,9 +118,9 @@ const vehicleConditions = [
 ];
 
 const timeWindows = [
-  ["morning", "Morning (8 a.m. – 12 p.m.)"],
-  ["afternoon", "Afternoon (12 p.m. – 4 p.m.)"],
-  ["evening", "Evening (4 p.m. – 8 p.m.)"],
+  ["morning", "Morning (8 a.m. - 12 p.m.)"],
+  ["afternoon", "Afternoon (12 p.m. - 4 p.m.)"],
+  ["evening", "Evening (4 p.m. - 8 p.m.)"],
   ["flexible", "Flexible"],
 ];
 
@@ -109,11 +142,130 @@ function flattenDetails(details: unknown): string[] {
     return Object.entries(details as Record<string, unknown>).flatMap(
       ([field, value]) => {
         const values = Array.isArray(value) ? value : [value];
-        return values.map((item) => `${field.replaceAll("_", " ")}: ${String(item)}`);
+        return values.map(
+          (item) => `${field.replaceAll("_", " ")}: ${String(item)}`,
+        );
       },
     );
   }
   return [];
+}
+
+function buildSteps(spec: CatalogServiceSpec | null): StepDefinition[] {
+  const steps: StepDefinition[] = [
+    { key: "service", label: "Service", icon: Truck },
+    { key: "details", label: "Details", icon: ClipboardCheck },
+  ];
+  if (spec?.requires_vehicle_type) {
+    steps.push({ key: "vehicle", label: "Vehicle", icon: Truck });
+  }
+  steps.push({ key: "pickup", label: "Pickup", icon: MapPin });
+  if (spec?.requires_destination) {
+    steps.push({ key: "destination", label: "Destination", icon: MapPin });
+  }
+  steps.push(
+    { key: "contact", label: "Contact", icon: UserRound },
+    { key: "schedule", label: "Schedule", icon: CalendarDays },
+    { key: "review", label: "Review", icon: Search },
+  );
+  return steps;
+}
+
+type ValidationResult = {
+  ok: boolean;
+  errors: FormErrors;
+  detailErrors: Record<string, string>;
+};
+
+function validateStep(
+  key: StepKey,
+  data: FormData,
+  spec: CatalogServiceSpec | null,
+): ValidationResult {
+  const errors: FormErrors = {};
+  let detailErrors: Record<string, string> = {};
+
+  if (key === "service") {
+    if (!data.service_slug || !spec) {
+      errors.service_slug = "Choose the service that best fits your situation.";
+    }
+  }
+
+  if (key === "details" && spec) {
+    const result = validateServiceDetails(spec.slug, data.service_details);
+    detailErrors = result.errors;
+  }
+
+  if (key === "vehicle" && spec) {
+    if (spec.requires_vehicle_type && !data.vehicle_type) {
+      errors.vehicle_type = "Choose a vehicle type for this service.";
+    }
+    if (data.vehicle_year) {
+      const year = Number(data.vehicle_year);
+      if (
+        !Number.isInteger(year) ||
+        year < 1900 ||
+        year > new Date().getFullYear() + 1
+      ) {
+        errors.vehicle_year = "Enter a valid four-digit year.";
+      }
+    }
+  }
+
+  if (key === "pickup") {
+    if (!data.pickup_address.trim()) {
+      errors.pickup_address = "Enter the pickup address or location.";
+    }
+    if (!data.pickup_city.trim()) {
+      errors.pickup_city = "Enter the pickup city.";
+    }
+  }
+
+  if (key === "destination" && spec?.requires_destination) {
+    if (!data.destination_unknown) {
+      if (!data.destination_address.trim()) {
+        errors.destination_address = "Enter the destination address.";
+      }
+      if (!data.destination_city.trim()) {
+        errors.destination_city = "Enter the destination city.";
+      }
+    }
+  }
+
+  if (key === "contact") {
+    if (!data.customer_name.trim()) {
+      errors.customer_name = "Enter your name.";
+    }
+    const digits = data.customer_phone.replace(/\D/g, "");
+    if (digits.length < 7) {
+      errors.customer_phone = "Enter a phone number we can reach.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.customer_email)) {
+      errors.customer_email = "Enter a valid email address.";
+    }
+  }
+
+  if (key === "schedule" && data.request_type === "scheduled") {
+    if (!data.scheduled_date) {
+      errors.scheduled_date = "Choose a preferred date.";
+    } else if (data.scheduled_date < todayValue()) {
+      errors.scheduled_date = "The preferred date cannot be in the past.";
+    }
+    if (!data.scheduled_time_window) {
+      errors.scheduled_time_window = "Choose a preferred time window.";
+    }
+  }
+
+  if (key === "review" && !data.consent) {
+    errors.consent =
+      "Please confirm that you agree to the privacy policy and to being contacted.";
+  }
+
+  return {
+    ok: Object.keys(errors).length === 0 && Object.keys(detailErrors).length === 0,
+    errors,
+    detailErrors,
+  };
 }
 
 export function RequestWizard({
@@ -127,15 +279,19 @@ export function RequestWizard({
   initialCity?: string;
   phone: string;
 }) {
-  const [step, setStep] = useState(0);
+  const initialSlug = services.some((service) => service.slug === initialService)
+    ? initialService
+    : "";
+  const [stepIndex, setStepIndex] = useState(0);
   const [data, setData] = useState<FormData>({
-    service_slug: initialService,
+    service_slug: initialSlug,
     vehicle_type: "",
     vehicle_make: "",
     vehicle_model: "",
     vehicle_year: "",
     vehicle_condition: "unknown",
     vehicle_details: "",
+    service_details: {},
     pickup_address: "",
     pickup_city: initialCity,
     pickup_postal_code: "",
@@ -154,7 +310,8 @@ export function RequestWizard({
     consent: false,
     company_website: "",
   });
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<RequestReceipt | null>(null);
   const [formError, setFormError] = useState("");
@@ -170,34 +327,61 @@ export function RequestWizard({
   const selectedService = services.find(
     (service) => service.slug === data.service_slug,
   );
+  const spec = getCatalogService(selectedService?.slug || "");
+  const activeSteps = buildSteps(spec);
+  const currentStep =
+    activeSteps[Math.min(stepIndex, activeSteps.length - 1)] ||
+    activeSteps[0];
 
   useEffect(() => {
-    if (step > 0 && topRef.current) {
+    if (stepIndex > 0 && topRef.current) {
       const top =
         topRef.current.getBoundingClientRect().top + window.scrollY - 120;
       window.scrollTo({ top, behavior: "smooth" });
     }
-  }, [step]);
+  }, [stepIndex]);
 
   function update<K extends keyof FormData>(key: K, value: FormData[K]) {
     setData((current) => ({ ...current, [key]: value }));
-    setErrors((current) => ({ ...current, [key]: undefined, form: undefined }));
+    setErrors((current) => ({
+      ...current,
+      [key]: undefined,
+      form: undefined,
+    }));
+  }
+
+  function updateDetail(field: string, value: string) {
+    setData((current) => ({
+      ...current,
+      service_details: {
+        ...current.service_details,
+        [field]: value,
+      },
+    }));
+    setDetailErrors((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
   }
 
   function chooseService(service: ServiceSummary) {
-    const inferred: Record<string, string> = {
-      "motorcycle-transportation": "motorcycle",
-      "rv-transportation": "rv",
-      "equipment-transportation": "heavy_equipment",
-      "heavy-equipment-transportation": "heavy_equipment",
-      "container-transportation": "other",
-    };
     setData((current) => ({
       ...current,
       service_slug: service.slug,
-      vehicle_type:
-        current.vehicle_type || inferred[service.slug] || "",
+      service_details: {},
+      destination_unknown: false,
+      destination_address: "",
+      destination_city: "",
+      destination_postal_code: "",
+      vehicle_type: "",
+      vehicle_make: "",
+      vehicle_model: "",
+      vehicle_year: "",
+      vehicle_condition: "unknown",
+      vehicle_details: "",
     }));
+    setDetailErrors({});
     setErrors((current) => ({
       ...current,
       service_slug: undefined,
@@ -205,85 +389,44 @@ export function RequestWizard({
     }));
   }
 
-  function validate(currentStep: number): boolean {
-    const next: Errors = {};
-    if (currentStep === 0 && !data.service_slug) {
-      next.service_slug = "Choose the service that best fits your situation.";
-    }
-    if (currentStep === 1) {
-      if (!data.vehicle_type) next.vehicle_type = "Choose a vehicle type.";
-      if (!data.vehicle_condition) {
-        next.vehicle_condition = "Choose the vehicle condition.";
-      }
-      if (data.vehicle_year) {
-        const year = Number(data.vehicle_year);
-        if (
-          !Number.isInteger(year) ||
-          year < 1900 ||
-          year > new Date().getFullYear() + 1
-        ) {
-          next.vehicle_year = "Enter a valid four-digit year.";
-        }
-      }
-    }
-    if (currentStep === 2) {
-      if (!data.pickup_address.trim()) {
-        next.pickup_address = "Enter the pickup address or location.";
-      }
-      if (!data.pickup_city.trim()) {
-        next.pickup_city = "Enter the pickup city.";
-      }
-    }
-    if (currentStep === 3 && !data.destination_unknown) {
-      if (!data.destination_address.trim()) {
-        next.destination_address = "Enter the destination address.";
-      }
-      if (!data.destination_city.trim()) {
-        next.destination_city = "Enter the destination city.";
-      }
-    }
-    if (currentStep === 4) {
-      if (!data.customer_name.trim()) {
-        next.customer_name = "Enter your name.";
-      }
-      const digits = data.customer_phone.replace(/\D/g, "");
-      if (digits.length < 7) {
-        next.customer_phone = "Enter a phone number we can reach.";
-      }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.customer_email)) {
-        next.customer_email = "Enter a valid email address.";
-      }
-    }
-    if (currentStep === 5 && data.request_type === "scheduled") {
-      if (!data.scheduled_date) {
-        next.scheduled_date = "Choose a preferred date.";
-      } else if (data.scheduled_date < todayValue()) {
-        next.scheduled_date = "The preferred date cannot be in the past.";
-      }
-      if (!data.scheduled_time_window) {
-        next.scheduled_time_window = "Choose a preferred time window.";
-      }
-    }
-    if (currentStep === 6 && !data.consent) {
-      next.consent =
-        "Please confirm that you agree to the privacy policy and to being contacted.";
-    }
-    setErrors(next);
-    return Object.keys(next).length === 0;
+  function applyValidation(result: ValidationResult): boolean {
+    setErrors(result.errors);
+    setDetailErrors(result.detailErrors);
+    return result.ok;
   }
 
   function nextStep() {
-    if (!validate(step)) return;
-    setStep((current) => Math.min(current + 1, steps.length - 1));
+    setFormError("");
+    const result = validateStep(currentStep.key, data, spec);
+    if (!applyValidation(result)) return;
+    setStepIndex((current) =>
+      Math.min(current + 1, activeSteps.length - 1),
+    );
   }
 
   function previousStep() {
     setFormError("");
-    setStep((current) => Math.max(current - 1, 0));
+    setStepIndex((current) => Math.max(current - 1, 0));
+  }
+
+  function goToStep(key: StepKey) {
+    const index = activeSteps.findIndex((step) => step.key === key);
+    if (index >= 0) {
+      setFormError("");
+      setStepIndex(index);
+    }
   }
 
   async function submitRequest() {
-    if (!validate(6)) return;
+    for (let index = 0; index < activeSteps.length; index += 1) {
+      const result = validateStep(activeSteps[index].key, data, spec);
+      if (!result.ok) {
+        setStepIndex(index);
+        applyValidation(result);
+        return;
+      }
+    }
+    if (!spec) return;
     setSubmitting(true);
     setFormError("");
     try {
@@ -295,28 +438,48 @@ export function RequestWizard({
       ]
         .filter(Boolean)
         .join("\n\n");
+      const cleanedDetails = validateServiceDetails(
+        spec.slug,
+        data.service_details,
+      ).cleaned;
+      const hasDestination = spec.requires_destination;
+      const destinationUnknown =
+        hasDestination && data.destination_unknown;
 
       const payload: Record<string, unknown> = {
         service_slug: data.service_slug,
-        vehicle_type: data.vehicle_type,
-        vehicle_make: data.vehicle_make.trim(),
-        vehicle_model: data.vehicle_model.trim(),
-        vehicle_year: data.vehicle_year ? Number(data.vehicle_year) : null,
-        vehicle_condition: data.vehicle_condition,
-        vehicle_details: data.vehicle_details.trim(),
+        vehicle_type: spec.requires_vehicle_type ? data.vehicle_type : "",
+        vehicle_make: spec.requires_vehicle_type ? data.vehicle_make.trim() : "",
+        vehicle_model: spec.requires_vehicle_type
+          ? data.vehicle_model.trim()
+          : "",
+        vehicle_year:
+          spec.requires_vehicle_type && data.vehicle_year
+            ? Number(data.vehicle_year)
+            : null,
+        vehicle_condition: spec.requires_vehicle_type
+          ? data.vehicle_condition
+          : "unknown",
+        vehicle_details: spec.requires_vehicle_type
+          ? data.vehicle_details.trim()
+          : "",
+        service_details: cleanedDetails,
         pickup_address: data.pickup_address.trim(),
         pickup_city: data.pickup_city.trim(),
         pickup_postal_code: data.pickup_postal_code.trim(),
-        destination_unknown: data.destination_unknown,
-        destination_address: data.destination_unknown
-          ? ""
-          : data.destination_address.trim(),
-        destination_city: data.destination_unknown
-          ? ""
-          : data.destination_city.trim(),
-        destination_postal_code: data.destination_unknown
-          ? ""
-          : data.destination_postal_code.trim(),
+        destination_unknown: destinationUnknown,
+        destination_address:
+          hasDestination && !destinationUnknown
+            ? data.destination_address.trim()
+            : "",
+        destination_city:
+          hasDestination && !destinationUnknown
+            ? data.destination_city.trim()
+            : "",
+        destination_postal_code:
+          hasDestination && !destinationUnknown
+            ? data.destination_postal_code.trim()
+            : "",
         customer_name: data.customer_name.trim(),
         customer_phone: data.customer_phone.trim(),
         customer_email: data.customer_email.trim(),
@@ -353,7 +516,7 @@ export function RequestWizard({
       setFormError(
         caught instanceof Error
           ? caught.message
-          : "The request could not be submitted. Please call dispatch instead.",
+          : "The request could not be submitted. Please call instead.",
       );
     } finally {
       setSubmitting(false);
@@ -378,15 +541,15 @@ export function RequestWizard({
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-50 text-emerald-600">
             <CheckCircle2 className="h-8 w-8" />
           </span>
-          <p className="mt-6 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-orange">
+          <p className="mt-6 text-[0.66rem] font-bold uppercase tracking-[0.16em] text-blue">
             Request received
           </p>
           <h2 className="display-title mt-3 text-4xl text-navy sm:text-5xl">
             Keep this reference.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-slate-600">
-            Your request has been submitted for dispatch review. This is not yet
-            a confirmed booking. A dispatcher will contact you to confirm
+            Your request has been submitted for review. This is not yet a
+            confirmed booking. A dispatcher will contact you to confirm
             availability, details, and pricing.
           </p>
 
@@ -412,7 +575,7 @@ export function RequestWizard({
               </button>
             </div>
             <p className="mt-2 text-[0.68rem] text-slate-400">
-              {receipt.service} · {receipt.status_display}
+              {receipt.service} / {receipt.status_display}
             </p>
           </div>
 
@@ -426,7 +589,7 @@ export function RequestWizard({
             </Link>
             <a href={telHref(phone)} className="btn btn-outline-dark">
               <Phone className="h-4 w-4" />
-              Call dispatch
+              Call {phone}
             </a>
           </div>
 
@@ -441,7 +604,7 @@ export function RequestWizard({
                 "Equipment is assigned only after confirmation.",
               ].map((item, index) => (
                 <div key={item} className="bg-mist/70 p-3">
-                  <span className="font-display text-sm font-bold text-orange">
+                  <span className="font-display text-sm font-bold text-blue">
                     0{index + 1}
                   </span>
                   <p className="mt-1 text-[0.7rem] leading-5 text-slate-500">
@@ -456,30 +619,32 @@ export function RequestWizard({
     );
   }
 
+  const detailFields = spec ? Object.entries(spec.detail_fields) : [];
+
   return (
     <div ref={topRef} className="border border-line bg-white">
       <div className="border-b border-line bg-mist/60 px-5 py-4 sm:px-8">
         <div className="flex items-center justify-between gap-4">
           <p className="text-[0.62rem] font-bold uppercase tracking-[0.13em] text-slate-400">
-            Step {step + 1} of {steps.length}
+            Step {stepIndex + 1} of {activeSteps.length}
           </p>
           <p className="text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-navy">
-            {steps[step].label}
+            {currentStep.label}
           </p>
         </div>
         <div className="mt-3 flex gap-1">
-          {steps.map((item, index) => (
+          {activeSteps.map((item, index) => (
             <button
-              key={item.label}
+              key={item.key}
               type="button"
-              disabled={index > step}
-              onClick={() => index < step && setStep(index)}
+              disabled={index > stepIndex}
+              onClick={() => index < stepIndex && setStepIndex(index)}
               aria-label={`Go to ${item.label} step`}
               className={cn(
                 "h-1.5 flex-1 transition",
-                index < step
-                  ? "cursor-pointer bg-orange hover:bg-orange-dark"
-                  : index === step
+                index < stepIndex
+                  ? "cursor-pointer bg-blue hover:bg-blue-dark"
+                  : index === stepIndex
                     ? "bg-navy"
                     : "bg-slate-200",
               )}
@@ -487,15 +652,15 @@ export function RequestWizard({
           ))}
         </div>
         <div className="mt-3 hidden items-center justify-between gap-1 sm:flex">
-          {steps.map((item, index) => (
+          {activeSteps.map((item, index) => (
             <span
-              key={item.label}
+              key={item.key}
               className={cn(
                 "text-[0.55rem] font-bold uppercase tracking-[0.06em]",
-                index === step
+                index === stepIndex
                   ? "text-navy"
-                  : index < step
-                    ? "text-orange"
+                  : index < stepIndex
+                    ? "text-blue"
                     : "text-slate-300",
               )}
             >
@@ -506,60 +671,106 @@ export function RequestWizard({
       </div>
 
       <div className="p-5 sm:p-8">
-        {step === 0 && (
+        {currentStep.key === "service" && (
           <div>
             <StepHeading
               eyebrow="Step one"
               title="What kind of help do you need?"
-              description="Choose the closest match. Dispatch will confirm the right service after reviewing the details."
+              description="Choose the closest match. The request form will only ask for details relevant to that service; dispatch will confirm everything with you."
             />
-            <div className="mt-7 grid gap-3 sm:grid-cols-2">
-              {services.map((service) => (
-                <button
-                  key={service.slug}
-                  type="button"
-                  onClick={() => chooseService(service)}
-                  className={cn(
-                    "group flex items-start gap-3.5 border p-4 text-left transition",
-                    data.service_slug === service.slug
-                      ? "border-orange bg-orange/[0.04] ring-1 ring-orange"
-                      : "border-line hover:border-slate-300 hover:bg-mist/50",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "grid h-10 w-10 shrink-0 place-items-center transition",
-                      data.service_slug === service.slug
-                        ? "bg-orange text-white"
-                        : "bg-mist text-navy group-hover:bg-white",
-                    )}
-                  >
-                    <ServiceIcon name={service.icon} className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-navy">
-                      {service.title}
-                    </span>
-                    <span className="mt-1 line-clamp-2 block text-[0.7rem] leading-5 text-slate-500">
-                      {service.summary}
-                    </span>
-                  </span>
-                  {data.service_slug === service.slug && (
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-orange" />
-                  )}
-                </button>
-              ))}
+            <div className="mt-7 space-y-7">
+              {CATEGORY_DEFINITIONS.map((category) => {
+                const categoryServices = services.filter(
+                  (service) =>
+                    getCatalogService(service.slug)?.category === category.key,
+                );
+                if (categoryServices.length === 0) return null;
+                return (
+                  <div key={category.key}>
+                    <div className="mb-3">
+                      <h3 className="font-display text-xl font-bold uppercase text-navy">
+                        {category.label}
+                      </h3>
+                      <p className="mt-0.5 text-[0.72rem] text-slate-500">
+                        {category.description}
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {categoryServices.map((service) => (
+                        <button
+                          key={service.slug}
+                          type="button"
+                          onClick={() => chooseService(service)}
+                          className={cn(
+                            "group flex items-start gap-3.5 border p-4 text-left transition",
+                            data.service_slug === service.slug
+                              ? "border-blue bg-blue/[0.04] ring-1 ring-blue"
+                              : "border-line hover:border-slate-300 hover:bg-mist/50",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "grid h-10 w-10 shrink-0 place-items-center transition",
+                              data.service_slug === service.slug
+                                ? "bg-blue text-white"
+                                : "bg-mist text-navy group-hover:bg-white",
+                            )}
+                          >
+                            <ServiceIcon
+                              name={service.icon}
+                              className="h-4 w-4"
+                            />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold text-navy">
+                              {service.title}
+                            </span>
+                            <span className="mt-1 line-clamp-2 block text-[0.7rem] leading-5 text-slate-500">
+                              {service.summary}
+                            </span>
+                          </span>
+                          {data.service_slug === service.slug && (
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <FieldError message={errors.service_slug} />
           </div>
         )}
 
-        {step === 1 && (
+        {currentStep.key === "details" && spec && (
           <div>
             <StepHeading
-              eyebrow="Step two"
+              eyebrow="Details"
+              title={spec.title}
+              description="These fields are specific to the service you selected. Share what you know; dispatch will confirm the rest with you."
+            />
+            <div className="mt-7 grid gap-5 sm:grid-cols-2">
+              {detailFields.map(([name, definition]) => (
+                <DetailField
+                  key={name}
+                  name={name}
+                  definition={definition}
+                  value={data.service_details[name] || ""}
+                  error={detailErrors[name]}
+                  onChange={(value) => updateDetail(name, value)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {currentStep.key === "vehicle" && spec && (
+          <div>
+            <StepHeading
+              eyebrow="Vehicle"
               title="Tell us about the vehicle."
-              description="Condition and loading details change the equipment and approach."
+              description="Vehicle type is required for this service. Additional details help dispatch plan the approach."
             />
             <div className="mt-7 grid gap-5 sm:grid-cols-2">
               <Field label="Vehicle type" error={errors.vehicle_type} required>
@@ -603,15 +814,15 @@ export function RequestWizard({
                   className="field-input"
                   placeholder="e.g. Camry"
                   value={data.vehicle_model}
-                  onChange={(event) => update("vehicle_model", event.target.value)}
+                  onChange={(event) =>
+                    update("vehicle_model", event.target.value)
+                  }
                 />
               </Field>
             </div>
 
             <div className="mt-5">
-              <span className="field-label">
-                Vehicle condition <span className="text-orange">*</span>
-              </span>
+              <span className="field-label">Vehicle condition</span>
               <div className="grid gap-2 sm:grid-cols-2">
                 {vehicleConditions.map(([value, label]) => (
                   <label
@@ -657,11 +868,11 @@ export function RequestWizard({
           </div>
         )}
 
-        {step === 2 && (
+        {currentStep.key === "pickup" && (
           <div>
             <StepHeading
-              eyebrow="Step three"
-              title="Where is the vehicle?"
+              eyebrow="Pickup"
+              title="Where is the vehicle or item?"
               description="Be as precise as possible. Access restrictions and landmarks help dispatch plan the approach."
             />
             <div className="mt-7 space-y-5">
@@ -695,7 +906,7 @@ export function RequestWizard({
                 <Field label="Postal code">
                   <input
                     className="field-input"
-                    placeholder="e.g. M5H 2N2"
+                    placeholder="e.g. M2K 1B9"
                     autoComplete="postal-code"
                     value={data.pickup_postal_code}
                     onChange={(event) =>
@@ -711,7 +922,7 @@ export function RequestWizard({
                 <textarea
                   className="field-input"
                   rows={3}
-                  placeholder="Example: underground garage with 6'8 clearance; use the south entrance off the laneway."
+                  placeholder="Example: underground garage with limited clearance; use the south entrance off the laneway."
                   value={data.pickup_notes}
                   onChange={(event) => update("pickup_notes", event.target.value)}
                 />
@@ -720,22 +931,23 @@ export function RequestWizard({
           </div>
         )}
 
-        {step === 3 && (
+        {currentStep.key === "destination" && spec && (
           <div>
             <StepHeading
-              eyebrow="Step four"
+              eyebrow="Destination"
               title="Where should it go?"
-              description="If you do not know yet, that is common. Dispatch can help identify a repair facility or storage option."
+              description="If you do not know yet, select the option below and tell us what you know. Dispatch can discuss the destination with you."
             />
             <button
               type="button"
               onClick={() =>
                 update("destination_unknown", !data.destination_unknown)
               }
+              aria-pressed={data.destination_unknown}
               className={cn(
                 "mt-7 flex w-full items-center justify-between border p-4 text-left transition",
                 data.destination_unknown
-                  ? "border-orange bg-orange/[0.04]"
+                  ? "border-blue bg-blue/[0.04]"
                   : "border-line hover:border-slate-300",
               )}
             >
@@ -750,7 +962,7 @@ export function RequestWizard({
               <span
                 className={cn(
                   "relative h-6 w-11 shrink-0 rounded-full transition",
-                  data.destination_unknown ? "bg-orange" : "bg-slate-300",
+                  data.destination_unknown ? "bg-blue" : "bg-slate-300",
                 )}
               >
                 <span
@@ -809,12 +1021,12 @@ export function RequestWizard({
           </div>
         )}
 
-        {step === 4 && (
+        {currentStep.key === "contact" && (
           <div>
             <StepHeading
-              eyebrow="Step five"
-              title="How can dispatch reach you?"
-              description="Use a number you can answer. If someone else is with the vehicle, provide their details in the notes."
+              eyebrow="Contact"
+              title="How can we reach you?"
+              description="Use a number you can answer. If someone else is with the vehicle or item, provide their details in the notes."
             />
             <div className="mt-7 grid gap-5 sm:grid-cols-2">
               <Field label="Full name" error={errors.customer_name} required>
@@ -832,7 +1044,6 @@ export function RequestWizard({
                   className="field-input"
                   type="tel"
                   autoComplete="tel"
-                  placeholder="e.g. 416-555-0123"
                   value={data.customer_phone}
                   onChange={(event) =>
                     update("customer_phone", event.target.value)
@@ -872,10 +1083,10 @@ export function RequestWizard({
           </div>
         )}
 
-        {step === 5 && (
+        {currentStep.key === "schedule" && (
           <div>
             <StepHeading
-              eyebrow="Step six"
+              eyebrow="Schedule"
               title="When do you need help?"
               description="Immediate requests are reviewed as soon as possible. They are not automatically dispatched."
             />
@@ -899,7 +1110,7 @@ export function RequestWizard({
                   className={cn(
                     "border p-4 text-left transition",
                     data.request_type === option.value
-                      ? "border-orange bg-orange/[0.04] ring-1 ring-orange"
+                      ? "border-blue bg-blue/[0.04] ring-1 ring-blue"
                       : "border-line hover:border-slate-300",
                   )}
                 >
@@ -911,7 +1122,7 @@ export function RequestWizard({
                       className={cn(
                         "grid h-5 w-5 place-items-center rounded-full border",
                         data.request_type === option.value
-                          ? "border-orange bg-orange text-white"
+                          ? "border-blue bg-blue text-white"
                           : "border-slate-300",
                       )}
                     >
@@ -973,7 +1184,7 @@ export function RequestWizard({
           </div>
         )}
 
-        {step === 6 && (
+        {currentStep.key === "review" && spec && (
           <div>
             <StepHeading
               eyebrow="Final step"
@@ -983,61 +1194,82 @@ export function RequestWizard({
             <div className="mt-7 divide-y divide-line border-y border-line">
               <ReviewRow
                 label="Service"
-                value={selectedService?.title || "Not selected"}
-                onEdit={() => setStep(0)}
+                value={spec.title}
+                onEdit={() => goToStep("service")}
               />
               <ReviewRow
-                label="Vehicle"
-                value={[
-                  data.vehicle_year,
-                  data.vehicle_make,
-                  data.vehicle_model,
-                  vehicleTypes.find(([value]) => value === data.vehicle_type)?.[1],
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onEdit={() => setStep(1)}
+                label="Service details"
+                value={formatDetailsForReview(spec, data.service_details)}
+                onEdit={() => goToStep("details")}
               />
-              <ReviewRow
-                label="Condition"
-                value={
-                  vehicleConditions.find(
-                    ([value]) => value === data.vehicle_condition,
-                  )?.[1] || "Not selected"
-                }
-                onEdit={() => setStep(1)}
-              />
+              {spec.requires_vehicle_type && (
+                <ReviewRow
+                  label="Vehicle"
+                  value={
+                    [
+                      data.vehicle_year,
+                      data.vehicle_make,
+                      data.vehicle_model,
+                      vehicleTypes.find(
+                        ([value]) => value === data.vehicle_type,
+                      )?.[1],
+                    ]
+                      .filter(Boolean)
+                      .join(" ") || "Not provided"
+                  }
+                  onEdit={() => goToStep("vehicle")}
+                />
+              )}
               <ReviewRow
                 label="Pickup"
-                value={`${data.pickup_address}, ${data.pickup_city} ${data.pickup_postal_code}`}
-                onEdit={() => setStep(2)}
+                value={[
+                  data.pickup_address,
+                  [data.pickup_city, data.pickup_postal_code]
+                    .filter(Boolean)
+                    .join(" "),
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                onEdit={() => goToStep("pickup")}
               />
-              <ReviewRow
-                label="Destination"
-                value={
-                  data.destination_unknown
-                    ? "Not yet known — dispatch to discuss"
-                    : `${data.destination_address}, ${data.destination_city} ${data.destination_postal_code}`
-                }
-                onEdit={() => setStep(3)}
-              />
+              {spec.requires_destination && (
+                <ReviewRow
+                  label="Destination"
+                  value={
+                    data.destination_unknown
+                      ? "Not yet known - dispatch to discuss"
+                      : [
+                          data.destination_address,
+                          [
+                            data.destination_city,
+                            data.destination_postal_code,
+                          ]
+                            .filter(Boolean)
+                            .join(" "),
+                        ]
+                          .filter(Boolean)
+                          .join(", ")
+                  }
+                  onEdit={() => goToStep("destination")}
+                />
+              )}
               <ReviewRow
                 label="Contact"
-                value={`${data.customer_name} · ${data.customer_phone} · ${data.customer_email}`}
-                onEdit={() => setStep(4)}
+                value={`${data.customer_name} / ${data.customer_phone} / ${data.customer_email}`}
+                onEdit={() => goToStep("contact")}
               />
               <ReviewRow
                 label="Timing"
                 value={
                   data.request_type === "immediate"
                     ? "As soon as possible"
-                    : `${data.scheduled_date} · ${
+                    : `${data.scheduled_date} / ${
                         timeWindows.find(
                           ([value]) => value === data.scheduled_time_window,
                         )?.[1] || ""
                       }`
                 }
-                onEdit={() => setStep(5)}
+                onEdit={() => goToStep("schedule")}
               />
             </div>
 
@@ -1065,13 +1297,13 @@ export function RequestWizard({
                 I confirm the information is accurate and agree to the{" "}
                 <Link
                   href="/privacy-policy"
-                  className="font-semibold text-navy underline decoration-slate-300 underline-offset-2 hover:text-orange"
+                  className="font-semibold text-navy underline decoration-slate-300 underline-offset-2 hover:text-blue"
                 >
                   Privacy Policy
                 </Link>{" "}
                 and to being contacted about this request. I understand this is
                 an intake request, not a confirmed booking.{" "}
-                <span className="text-orange">*</span>
+                <span className="text-blue">*</span>
               </span>
             </label>
             <FieldError message={errors.consent} />
@@ -1093,7 +1325,7 @@ export function RequestWizard({
         )}
 
         <div className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-          {step > 0 ? (
+          {stepIndex > 0 ? (
             <button
               type="button"
               onClick={previousStep}
@@ -1104,11 +1336,11 @@ export function RequestWizard({
             </button>
           ) : (
             <span className="hidden text-[0.68rem] text-slate-400 sm:block">
-              Takes about 3–4 minutes
+              Takes about 3-4 minutes
             </span>
           )}
 
-          {step < steps.length - 1 ? (
+          {stepIndex < activeSteps.length - 1 ? (
             <button
               type="button"
               onClick={nextStep}
@@ -1139,6 +1371,105 @@ export function RequestWizard({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function formatDetailsForReview(
+  spec: CatalogServiceSpec,
+  details: Record<string, string>,
+): string {
+  const parts: string[] = [];
+  for (const [name, definition] of Object.entries(spec.detail_fields)) {
+    const raw = (details[name] || "").trim();
+    if (!raw) continue;
+    const label =
+      definition.type === "choice"
+        ? definition.choices.find(([value]) => value === raw)?.[1] || raw
+        : raw;
+    parts.push(`${definition.label}: ${label}`);
+  }
+  return parts.length ? parts.join("; ") : "No additional details provided";
+}
+
+function DetailField({
+  name,
+  definition,
+  value,
+  error,
+  onChange,
+}: {
+  name: string;
+  definition: FieldDefinition;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  const wide =
+    definition.type === "text" && definition.max_length >= 300;
+  const inputId = `service-detail-${name}`;
+  if (definition.type === "choice") {
+    return (
+      <Field label={definition.label} hint={definition.help_text} error={error} required={definition.required}>
+        <select
+          id={inputId}
+          className="field-input"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={Boolean(error)}
+        >
+          <option value="">Choose {definition.label.toLowerCase()}</option>
+          {definition.choices.map(([choiceValue, choiceLabel]) => (
+            <option key={choiceValue} value={choiceValue}>
+              {choiceLabel}
+            </option>
+          ))}
+        </select>
+      </Field>
+    );
+  }
+  if (definition.type === "number") {
+    return (
+      <Field label={definition.label} hint={definition.help_text} error={error} required={definition.required}>
+        <input
+          id={inputId}
+          className="field-input"
+          type="number"
+          inputMode="decimal"
+          step="any"
+          min={definition.min_value ?? undefined}
+          max={definition.max_value ?? undefined}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={Boolean(error)}
+        />
+      </Field>
+    );
+  }
+  return (
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <Field label={definition.label} hint={definition.help_text} error={error} required={definition.required}>
+        {wide ? (
+          <textarea
+            id={inputId}
+            className="field-input"
+            rows={3}
+            maxLength={definition.max_length}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            aria-invalid={Boolean(error)}
+          />
+        ) : (
+          <input
+            id={inputId}
+            className="field-input"
+            maxLength={definition.max_length}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            aria-invalid={Boolean(error)}
+          />
+        )}
+      </Field>
     </div>
   );
 }
@@ -1181,10 +1512,14 @@ function Field({
   return (
     <label className="block">
       <span className="field-label">
-        {label} {required && <span className="text-orange">*</span>}
+        {label} {required && <span className="text-blue">*</span>}
       </span>
       {children}
-      {hint && <span className="mt-1.5 block text-[0.66rem] text-slate-400">{hint}</span>}
+      {hint && (
+        <span className="mt-1.5 block text-[0.66rem] text-slate-400">
+          {hint}
+        </span>
+      )}
       <FieldError message={error} />
     </label>
   );
@@ -1220,7 +1555,7 @@ function ReviewRow({
       <button
         type="button"
         onClick={onEdit}
-        className="shrink-0 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-blue transition hover:text-orange"
+        className="shrink-0 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-blue transition hover:text-blue-dark"
       >
         Edit
       </button>

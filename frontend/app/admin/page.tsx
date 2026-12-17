@@ -18,6 +18,7 @@ import {
 
 import { StatusBadge } from "@/components/admin/status-badge";
 import { ApiError, adminFetch } from "@/lib/client-api";
+import { SERVICE_CATEGORY_LABELS } from "@/lib/content";
 import type { DashboardData } from "@/lib/types";
 import { formatDate, formatDateTime, humanizeStatus } from "@/lib/utils";
 
@@ -105,7 +106,7 @@ export default function AdminDashboardPage() {
       label: "Active jobs",
       value: data.totals.active,
       icon: Truck,
-      color: "bg-orange/10 text-orange",
+      color: "bg-blue/10 text-blue",
       detail: "Confirmed through in progress",
     },
     {
@@ -180,7 +181,7 @@ export default function AdminDashboardPage() {
             </div>
             <Link
               href="/admin/requests"
-              className="inline-flex items-center gap-1 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-blue hover:text-orange"
+              className="inline-flex items-center gap-1 text-[0.62rem] font-bold uppercase tracking-[0.08em] text-blue hover:text-blue"
             >
               View all
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -207,7 +208,7 @@ export default function AdminDashboardPage() {
                     <td className="px-5 py-3.5">
                       <Link
                         href={`/admin/requests/${request.id}`}
-                        className="font-mono text-[0.7rem] font-semibold text-blue hover:text-orange"
+                        className="font-mono text-[0.7rem] font-semibold text-blue hover:text-blue"
                       >
                         {request.reference}
                       </Link>
@@ -220,8 +221,17 @@ export default function AdminDashboardPage() {
                         {request.customer_phone}
                       </p>
                     </td>
-                    <td className="px-3 py-3.5 text-[0.72rem] text-slate-600">
-                      {request.service}
+                    <td className="px-3 py-3.5">
+                      <p className="text-[0.72rem] text-slate-600">
+                        {request.service}
+                      </p>
+                      <p className="mt-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.06em] text-slate-400">
+                        {request.service_category_label ||
+                          SERVICE_CATEGORY_LABELS[
+                            request.service_category || ""
+                          ] ||
+                          ""}
+                      </p>
                     </td>
                     <td className="px-3 py-3.5 text-[0.72rem] text-slate-600">
                       {request.pickup_city}
@@ -265,7 +275,7 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
               <div className="p-5">
-                <Plus className="h-5 w-5 text-orange" />
+                <Plus className="h-5 w-5 text-blue" />
                 <p className="mt-4 font-display text-3xl font-bold text-navy">
                   {data.today.new}
                 </p>
@@ -294,7 +304,7 @@ export default function AdminDashboardPage() {
                   <div className="flex items-start gap-2.5">
                     <span
                       className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                        notification.is_read ? "bg-slate-300" : "bg-orange"
+                        notification.is_read ? "bg-slate-300" : "bg-blue"
                       }`}
                     />
                     <div>
@@ -350,7 +360,7 @@ export default function AdminDashboardPage() {
                 {action.detail}
               </p>
             </div>
-            <ArrowUpRight className="h-4 w-4 text-slate-300 transition group-hover:text-orange" />
+            <ArrowUpRight className="h-4 w-4 text-slate-300 transition group-hover:text-blue" />
           </Link>
         ))}
       </section>

@@ -44,7 +44,9 @@ Comparison periods:
 - Year to date compares with the same date span in the previous year.
 - Custom ranges compare with the immediately preceding equal-length span.
 
-Optional filters are service slug and pickup city. Filters apply to request,
+Optional filters are service slug and pickup city; the service dropdown lists
+only active SAM catalog services and labels each with its category (Roadside
+Assistance, Towing Services, or Transportation). Filters apply to request,
 invoice, customer, and job-count metrics. Fleet and driver availability are
 company-wide snapshots of all active records; filters only change their job
 counts. The API labels these sections with `availability_scope=company_wide`
@@ -70,7 +72,8 @@ as a data-quality warning.
 | Accepted quote value | Latest accepted quote per request created in the period, CAD only. |
 | Open quote value | Latest sent quote on currently open requests, CAD only. |
 | Estimated open pipeline | Sum of `estimated_price` on currently open CAD requests. |
-| Revenue by service/city | Paid invoice revenue attributed through the request service title and pickup city. |
+| Revenue by category | Paid CAD invoice revenue grouped by the request's service category: Roadside Assistance, Towing Services, or Transportation. Rows whose service is legacy, inactive, or no longer in the active catalog are grouped under **Legacy / uncategorized** instead of being dropped or reassigned. Exposed as `financial.revenue_by_category` with `category`, `category_label`, `revenue`, `share`, and `invoices`. |
+| Revenue by service/city | Paid invoice revenue attributed through the request service title and pickup city, each row carrying its category and legacy flag. |
 
 Quotes, estimates, invoice drafts, and outstanding amounts are never included
 in collected revenue. Completed job value is never described as cash.
@@ -151,12 +154,14 @@ The request-level report supports:
 
 - `basis=created` or `basis=completed`.
 - Optional request status.
-- Service and city filters.
+- Service and city filters (service options are labelled with their category).
 - Standard page and page-size parameters; the UI requests 10 rows per page.
 
-CSV exports contain a summary, revenue mix, aging buckets, and detailed request
-rows. They exclude customer names, email addresses, phone numbers, and internal
-notes. Exports are limited to 10,000 rows. Each export writes an
+CSV exports contain a summary, revenue mix by category (including the
+**Legacy / uncategorized** bucket) and by service, aging buckets, and
+detailed request rows with a Category column. They exclude customer names,
+email addresses, phone numbers, and internal notes. Exports are limited to
+10,000 rows. Each export writes an
 `ExecutiveAuditEvent` with the actor, client IP, period, filters, basis, status,
 and row count. If the audit event cannot be persisted, the export fails closed
 with `503 AUDIT_UNAVAILABLE` and no CSV is returned.

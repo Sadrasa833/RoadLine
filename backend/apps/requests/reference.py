@@ -7,7 +7,7 @@ def _random_component(length=5):
     return "".join(secrets.choice(CROCKFORD_ALPHABET) for _ in range(length))
 
 
-def generate_reference(prefix="RDL", year=None):
+def generate_reference(prefix="SAM", year=None):
     from django.utils import timezone
 
     from apps.content.models import CompanySettings
@@ -16,13 +16,13 @@ def generate_reference(prefix="RDL", year=None):
         year = timezone.localdate().year
     if not prefix:
         try:
-            prefix = CompanySettings.get_solo().request_prefix or "RDL"
+            prefix = CompanySettings.get_solo().request_prefix or "SAM"
         except Exception:
-            prefix = "RDL"
+            prefix = "SAM"
     return f"{prefix.upper()}-{year}-{_random_component()}-{_random_component()}"
 
 
-def generate_unique_reference(model, prefix="RDL", year=None):
+def generate_unique_reference(model, prefix="SAM", year=None):
     for _ in range(10):
         reference = generate_reference(prefix=prefix, year=year)
         if not model.objects.filter(reference=reference).exists():

@@ -33,7 +33,7 @@ export function FaqAccordion({
               className="flex w-full items-start justify-between gap-6 py-5 text-left"
             >
               <span className="flex items-start gap-4">
-                <span className="mt-1 font-display text-sm font-semibold text-orange">
+                <span className="mt-1 font-display text-sm font-semibold text-blue">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span
@@ -49,7 +49,7 @@ export function FaqAccordion({
                 className={cn(
                   "mt-0.5 grid h-7 w-7 shrink-0 place-items-center border transition",
                   isOpen
-                    ? "border-orange bg-orange text-white"
+                    ? "border-blue bg-blue text-white"
                     : "border-line text-navy",
                 )}
               >

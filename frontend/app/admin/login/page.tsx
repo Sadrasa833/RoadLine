@@ -16,7 +16,7 @@ export default function AdminLoginPage() {
       <section className="relative hidden min-h-screen overflow-hidden bg-ink lg:block">
         <Image
           src="/images/hero-tow-truck.jpg"
-          alt="Tow truck at work"
+          alt="SAM Services Group tow truck at work"
           fill
           priority
           sizes="55vw"
@@ -31,7 +31,7 @@ export default function AdminLoginPage() {
             <h2 className="display-title mt-5 max-w-xl text-5xl text-white xl:text-6xl">
               The work behind
               <br />
-              <span className="text-orange">every clean recovery.</span>
+              <span className="text-blue-soft">every coordinated job.</span>
             </h2>
             <p className="mt-6 max-w-md text-sm leading-7 text-white/50">
               Review requests, confirm jobs, assign drivers and equipment, and
@@ -39,8 +39,8 @@ export default function AdminLoginPage() {
             </p>
           </div>
           <div className="flex items-center gap-2 border-t border-white/10 pt-6 text-[0.68rem] text-white/35">
-            <ShieldCheck className="h-4 w-4 text-orange" />
-            Staff-only access. Demonstration environment.
+            <ShieldCheck className="h-4 w-4 text-blue-soft" />
+            Staff-only access for SAM Services Group operations.
           </div>
         </div>
       </section>

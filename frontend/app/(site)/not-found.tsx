@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Phone } from "lucide-react";
 
 import { Logo } from "@/components/site/logo";
 
@@ -10,18 +10,18 @@ export default function NotFound() {
       <div className="absolute -right-24 top-0 h-96 w-96 rounded-full bg-blue/20 blur-3xl" />
       <div className="container-shell relative z-10">
         <Logo inverted />
-        <p className="mt-14 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-orange">
-          404 · Route not found
+        <p className="mt-14 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-blue-soft">
+          404 · Page not found
         </p>
         <h1 className="display-title mt-4 max-w-3xl text-6xl text-white sm:text-7xl lg:text-8xl">
-          This road
+          This page
           <br />
-          <span className="text-orange">does not go through.</span>
+          <span className="text-blue-soft">is not here.</span>
         </h1>
         <p className="mt-6 max-w-lg text-sm leading-7 text-white/55">
-          The page may have moved or the address may be wrong. Head back to the
-          main site, or call dispatch if you were trying to reach us about a
-          service request.
+          The address may be wrong or the page may have moved. Head back to the
+          main site, start a service request, or call SAM Services Group at
+          647-581-0088.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link href="/" className="btn btn-primary clip-corner">
@@ -32,6 +32,10 @@ export default function NotFound() {
             Start a request
             <ArrowRight className="h-4 w-4" />
           </Link>
+          <a href="tel:6475810088" className="btn btn-outline">
+            <Phone className="h-4 w-4" />
+            Call dispatch
+          </a>
         </div>
       </div>
     </section>

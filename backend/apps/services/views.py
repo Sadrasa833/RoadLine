@@ -2,6 +2,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
 from rest_framework.permissions import AllowAny
 
+from .catalog import CATALOG_SLUG_SET
 from .models import Service
 from .serializers import ServiceDetailSerializer, ServiceListSerializer
 
@@ -13,7 +14,11 @@ class PublicServiceViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_field = "slug"
 
     def get_queryset(self):
-        queryset = Service.objects.filter(is_active=True)
+        queryset = Service.objects.filter(
+            is_active=True,
+            is_legacy=False,
+            slug__in=CATALOG_SLUG_SET,
+        )
         if self.action == "retrieve":
             queryset = queryset.prefetch_related(
                 "related_services", "faqs"

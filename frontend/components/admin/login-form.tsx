@@ -38,7 +38,7 @@ export function LoginForm() {
   return (
     <div>
       <div className="mb-8">
-        <span className="grid h-11 w-11 place-items-center bg-navy text-orange">
+        <span className="grid h-11 w-11 place-items-center bg-navy text-blue">
           <LockKeyhole className="h-5 w-5" />
         </span>
         <h1 className="display-title mt-6 text-4xl text-navy sm:text-5xl">

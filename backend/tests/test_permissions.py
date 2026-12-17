@@ -135,7 +135,7 @@ class ApiPermissionTests(TestCase):
         self.assertEqual(customers.status_code, 200)
 
     def test_public_tracking_endpoints_are_intentionally_public(self):
-        reference = "RDL-2026-AAAAA-BBBBB"
+        reference = "SAM-2026-AAAAA-BBBBB"
         otp_request = self.client.post(
             f"/api/v1/requests/{reference}/verification/", {}, format="json"
         )

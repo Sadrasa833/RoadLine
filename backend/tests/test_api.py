@@ -22,18 +22,30 @@ class PublicContentAPITests(TestCase):
     def test_company_settings_endpoint(self):
         response = self.client.get("/api/v1/site/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("company_name", response.json())
-        self.assertFalse(response.json()["is_configured"])
+        data = response.json()
+        self.assertEqual(data["company_name"], "SAM Services Group")
+        self.assertEqual(data["primary_phone"], "647-581-0088")
+        self.assertEqual(data["street_address"], "642 Sheppard Ave East")
+        self.assertEqual(data["city"], "Toronto")
+        self.assertEqual(data["region"], "Ontario")
+        self.assertEqual(data["postal_code"], "M2K 1B9")
+        self.assertEqual(
+            data["full_address"],
+            "642 Sheppard Ave East, Toronto, ON M2K 1B9",
+        )
+        self.assertEqual(data["email"], "")
+        self.assertEqual(data["hours"], {})
+        self.assertTrue(data["is_configured"])
 
     def test_public_services_include_detail_and_related_faqs(self):
         response = self.client.get("/api/v1/services/")
         self.assertEqual(response.status_code, 200)
-        self.assertGreaterEqual(response.json()["count"], 12)
+        self.assertEqual(response.json()["count"], 14)
 
-        response = self.client.get("/api/v1/services/flatbed-towing/")
+        response = self.client.get("/api/v1/services/fuel-delivery/")
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["slug"], "flatbed-towing")
+        self.assertEqual(data["slug"], "fuel-delivery")
         self.assertGreaterEqual(len(data["faqs"]), 1)
         self.assertGreaterEqual(len(data["benefits"]), 1)
         self.assertGreaterEqual(len(data["related_services"]), 1)
@@ -57,7 +69,7 @@ class RequestAPITests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_content", verbosity=0)
-        cls.service = Service.objects.get(slug="flatbed-towing")
+        cls.service = Service.objects.get(slug="car-medium-duty-towing-flatbed")
 
     def setUp(self):
         cache.clear()
@@ -70,6 +82,7 @@ class RequestAPITests(TestCase):
             "vehicle_year": 2022,
             "vehicle_condition": "not_running",
             "vehicle_details": "Low clearance sedan.",
+            "service_details": {"vehicle_dimensions": "Sedan, approx. 16 ft long"},
             "pickup_address": "100 Queen Street West",
             "pickup_city": "Toronto",
             "pickup_postal_code": "M5H 2N2",
@@ -92,7 +105,7 @@ class RequestAPITests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         body = response.json()
         reference = body["request"]["reference"]
-        self.assertRegex(reference, r"^RDL-\d{4}-[0-9A-Z]{5}-[0-9A-Z]{5}$")
+        self.assertRegex(reference, r"^SAM-\d{4}-[0-9A-Z]{5}-[0-9A-Z]{5}$")
         self.assertEqual(body["request"]["status"], "new")
         self.assertEqual(ServiceRequest.objects.count(), 1)
         self.assertEqual(RequestStatusHistory.objects.count(), 1)
@@ -157,7 +170,7 @@ class ContactAPITests(TestCase):
                 "name": "Jordan Lee",
                 "email": "jordan@example.com",
                 "phone": "416-555-0199",
-                "subject": "Question about flatbed service",
+                "subject": "Question about towing service",
                 "message": "Can you transport a low-clearance vehicle?",
                 "consent": True,
             },

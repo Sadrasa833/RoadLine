@@ -5,8 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
-  Clock3,
-  Mail,
   MapPin,
   Menu,
   Phone,
@@ -19,14 +17,24 @@ import { cn } from "@/lib/utils";
 
 import { Logo } from "./logo";
 
+const FALLBACK_PHONE = "647-581-0088";
+const FALLBACK_ADDRESS = "642 Sheppard Ave East, Toronto, ON M2K 1B9";
+
 function telHref(value: string): string {
   return `tel:${value.replace(/[^\d+]/g, "")}`;
+}
+
+function mapHref(address: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 }
 
 export function SiteHeader({ settings }: { settings: CompanySettings }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  const phone = settings.primary_phone || FALLBACK_PHONE;
+  const address = settings.full_address || FALLBACK_ADDRESS;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -48,20 +56,19 @@ export function SiteHeader({ settings }: { settings: CompanySettings }) {
   return (
     <>
       <div className="hidden bg-ink text-white lg:block">
-        <div className="container-shell flex h-9 items-center justify-between text-[0.68rem] font-medium tracking-wide">
-          <div className="flex items-center gap-6">
-            <span className="inline-flex items-center gap-2 text-white/70">
-              <span className="relative flex h-2 w-2">
-                <span className="status-pulse relative inline-flex h-2 w-2 rounded-full bg-green-500" />
-              </span>
-              Dispatch intake
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-white/55">
-              <MapPin className="h-3 w-3" />
-              {settings.service_region}
-            </span>
+        <div className="container-shell flex h-9 items-center justify-between gap-6 text-[0.68rem] font-medium tracking-wide">
+          <div className="flex min-w-0 items-center gap-6">
+            <a
+              href={mapHref(address)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-w-0 items-center gap-1.5 text-white/70 transition hover:text-white"
+            >
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span className="truncate">{address}</span>
+            </a>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex shrink-0 items-center gap-6">
             <Link
               href="/track"
               className="text-white/70 transition hover:text-white"
@@ -69,18 +76,11 @@ export function SiteHeader({ settings }: { settings: CompanySettings }) {
               Track a request
             </Link>
             <a
-              href={`mailto:${settings.email}`}
-              className="inline-flex items-center gap-1.5 text-white/70 transition hover:text-white"
+              href={telHref(phone)}
+              className="inline-flex items-center gap-1.5 font-semibold text-blue-soft transition hover:text-white"
             >
-              <Mail className="h-3 w-3" />
-              {settings.email}
-            </a>
-            <a
-              href={telHref(settings.emergency_phone)}
-              className="inline-flex items-center gap-1.5 font-semibold text-orange transition hover:text-white"
-            >
-              <Clock3 className="h-3 w-3" />
-              {settings.emergency_phone}
+              <Phone className="h-3 w-3" />
+              {phone}
             </a>
           </div>
         </div>
@@ -89,7 +89,7 @@ export function SiteHeader({ settings }: { settings: CompanySettings }) {
       <header
         className={cn(
           "sticky top-0 z-50 border-b border-line bg-white/95 backdrop-blur-md transition-shadow",
-          scrolled && "shadow-[0_12px_35px_-25px_rgba(11,21,35,0.45)]",
+          scrolled && "shadow-[0_12px_35px_-25px_rgba(10,25,48,0.45)]",
         )}
       >
         <div className="container-shell flex h-[82px] items-center justify-between gap-6">
@@ -110,7 +110,7 @@ export function SiteHeader({ settings }: { settings: CompanySettings }) {
                 {link.label}
                 <span
                   className={cn(
-                    "absolute inset-x-3 -bottom-0.5 h-0.5 bg-orange transition-transform",
+                    "absolute inset-x-3 -bottom-0.5 h-0.5 bg-blue transition-transform",
                     isActive(link.href) ? "scale-x-100" : "scale-x-0",
                   )}
                 />
@@ -120,23 +120,21 @@ export function SiteHeader({ settings }: { settings: CompanySettings }) {
 
           <div className="hidden items-center gap-4 md:flex">
             <a
-              href={telHref(settings.primary_phone)}
+              href={telHref(phone)}
               className="group flex items-center gap-2.5"
             >
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-mist text-navy transition group-hover:bg-navy group-hover:text-white">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-tint text-blue transition group-hover:bg-blue group-hover:text-white">
                 <Phone className="h-4 w-4" />
               </span>
               <span className="hidden flex-col leading-tight lg:flex">
                 <span className="text-[0.58rem] font-bold uppercase tracking-[0.15em] text-muted">
-                  Call dispatch
+                  Call
                 </span>
-                <span className="text-sm font-bold text-navy">
-                  {settings.primary_phone}
-                </span>
+                <span className="text-sm font-bold text-navy">{phone}</span>
               </span>
             </a>
             <Link href="/request" className="btn btn-primary clip-corner">
-              Request a tow
+              Request Service
               <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>
@@ -159,43 +157,36 @@ export function SiteHeader({ settings }: { settings: CompanySettings }) {
             className="absolute inset-x-0 top-full h-[calc(100dvh-82px)] overflow-y-auto border-t border-line bg-white md:hidden"
           >
             <div className="container-shell py-6">
-              <div className="mb-6 flex items-center justify-between border-b border-line pb-4">
-                <div>
-                  <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-muted">
-                    Dispatch line
-                  </p>
-                  <a
-                    href={telHref(settings.primary_phone)}
-                    className="mt-1 flex items-center gap-2 text-xl font-bold text-navy"
-                  >
-                    <Phone className="h-4 w-4 text-orange" />
-                    {settings.primary_phone}
-                  </a>
-                </div>
+              <div className="mb-6 border-b border-line pb-4">
+                <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-muted">
+                  Call SAM Services Group
+                </p>
                 <a
-                  href={`mailto:${settings.email}`}
-                  className="grid h-10 w-10 place-items-center bg-mist text-navy"
-                  aria-label="Email dispatch"
+                  href={telHref(phone)}
+                  className="mt-1 flex items-center gap-2 text-xl font-bold text-navy"
                 >
-                  <Mail className="h-4 w-4" />
+                  <Phone className="h-4 w-4 text-blue" />
+                  {phone}
                 </a>
+                <p className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-slate-500">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue" />
+                  {address}
+                </p>
               </div>
 
               <nav className="grid" aria-label="Mobile">
-                {NAV_LINKS.map((link, index) => (
+                {NAV_LINKS.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
                     onClick={() => setOpen(false)}
                     className={cn(
                       "flex items-center justify-between border-b border-line py-4 font-display text-2xl font-semibold uppercase tracking-wide",
-                      isActive(link.href) ? "text-orange" : "text-navy",
+                      isActive(link.href) ? "text-blue" : "text-navy",
                     )}
                   >
                     <span>{link.label}</span>
-                    <span className="text-[0.65rem] font-sans font-semibold tracking-[0.12em] text-slate-400">
-                      0{index + 1}
-                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-slate-300" />
                   </Link>
                 ))}
                 <Link
@@ -204,18 +195,10 @@ export function SiteHeader({ settings }: { settings: CompanySettings }) {
                   className="flex items-center justify-between border-b border-line py-4 font-display text-2xl font-semibold uppercase tracking-wide text-navy"
                 >
                   <span>Track a request</span>
-                  <ArrowUpRight className="h-5 w-5 text-orange" />
+                  <ArrowUpRight className="h-4 w-4 text-blue" />
                 </Link>
               </nav>
 
-              <Link
-                href="/request"
-                onClick={() => setOpen(false)}
-                className="btn btn-primary mt-7 w-full"
-              >
-                Start a service request
-                <ArrowUpRight className="h-4 w-4" />
-              </Link>
               <p className="mt-4 text-center text-xs leading-relaxed text-muted">
                 Online submission is an intake request, not a confirmed booking.
               </p>

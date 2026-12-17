@@ -1,18 +1,16 @@
 export const NAV_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/services", label: "Services" },
-  { href: "/fleet", label: "Fleet" },
-  { href: "/service-areas", label: "Coverage" },
   { href: "/about", label: "About" },
-  { href: "/faq", label: "FAQ" },
+  { href: "/services", label: "Services" },
+  { href: "/request", label: "Request Service" },
   { href: "/contact", label: "Contact" },
 ];
 
 export const SERVICE_CATEGORY_LABELS: Record<string, string> = {
-  towing: "Towing",
-  roadside: "Roadside",
-  recovery: "Recovery",
-  transport: "Transport",
+  roadside_assistance: "Roadside Assistance",
+  towing: "Towing Services",
+  transportation: "Transportation",
+  legacy: "Legacy / uncategorized",
 };
 
 export const REQUEST_STATUS_STEPS = [

@@ -9,19 +9,17 @@ import { cn } from "@/lib/utils";
 
 const categoryLabels: Record<string, string> = {
   all: "All units",
-  "light-duty": "Light-duty",
-  "medium-duty": "Medium-duty",
-  "heavy-duty": "Heavy-duty",
-  "specialty-transport": "Specialty transport",
+  flatbed: "Flatbed",
+  "roadside-support": "Roadside support",
+  transport: "Transport",
 };
 
 function vehicleImage(vehicle: Vehicle): string {
   if (vehicle.image) return vehicle.image;
   const fallbacks: Record<string, string> = {
-    "light-duty": "/images/fleet-tow-unit.jpg",
-    "medium-duty": "/images/service-flatbed.jpg",
-    "heavy-duty": "/images/fleet-heavy.jpg",
-    "specialty-transport": "/images/service-equipment.jpg",
+    flatbed: "/images/service-flatbed.jpg",
+    "roadside-support": "/images/service-roadside.jpg",
+    transport: "/images/service-equipment.jpg",
   };
   return fallbacks[vehicle.category_slug] || "/images/fleet-tow-unit.jpg";
 }
@@ -71,20 +69,25 @@ export function FleetExplorer({ vehicles }: { vehicles: Vehicle[] }) {
                 sizes="(max-width: 768px) 100vw, 50vw"
                 className="object-cover transition duration-700 group-hover:scale-[1.035]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/10 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/15 to-transparent" />
               <span className="absolute left-4 top-4 bg-white/95 px-2.5 py-1 text-[0.56rem] font-bold uppercase tracking-[0.12em] text-navy">
                 {vehicle.category}
               </span>
-              <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between">
+              {vehicle.is_demo && (
+                <span className="absolute right-4 top-4 bg-amber-50/95 px-2.5 py-1 text-[0.52rem] font-bold uppercase tracking-[0.1em] text-amber-800">
+                  Sample record
+                </span>
+              )}
+              <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
                 <div>
-                  <p className="text-[0.58rem] font-bold uppercase tracking-[0.14em] text-orange">
+                  <p className="text-[0.58rem] font-bold uppercase tracking-[0.14em] text-blue-soft">
                     {vehicle.unit_number}
                   </p>
                   <h3 className="mt-1 font-display text-2xl font-bold uppercase text-white">
                     {vehicle.name}
                   </h3>
                 </div>
-                <span className="inline-flex items-center gap-1.5 bg-emerald-400/15 px-2 py-1 text-[0.54rem] font-bold uppercase tracking-wider text-emerald-300">
+                <span className="inline-flex shrink-0 items-center gap-1.5 bg-blue/70 px-2 py-1 text-[0.54rem] font-bold uppercase tracking-wider text-white">
                   <CheckCircle2 className="h-3 w-3" />
                   {vehicle.availability.replace("_", " ")}
                 </span>
@@ -96,10 +99,10 @@ export function FleetExplorer({ vehicles }: { vehicles: Vehicle[] }) {
               </p>
               <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4">
                 <div className="flex items-start gap-2.5">
-                  <Gauge className="mt-0.5 h-4 w-4 text-orange" />
+                  <Gauge className="mt-0.5 h-4 w-4 text-blue" />
                   <div>
                     <p className="text-[0.56rem] font-bold uppercase tracking-[0.1em] text-slate-400">
-                      Configured capacity
+                      Capacity reference
                     </p>
                     <p className="mt-0.5 text-xs font-semibold text-navy">
                       {vehicle.capacity_kg
@@ -109,10 +112,10 @@ export function FleetExplorer({ vehicles }: { vehicles: Vehicle[] }) {
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <Ruler className="mt-0.5 h-4 w-4 text-orange" />
+                  <Ruler className="mt-0.5 h-4 w-4 text-blue" />
                   <div>
                     <p className="text-[0.56rem] font-bold uppercase tracking-[0.1em] text-slate-400">
-                      Deck reference
+                      Deck length
                     </p>
                     <p className="mt-0.5 text-xs font-semibold text-navy">
                       {vehicle.deck_length_m

@@ -12,7 +12,7 @@ import {
   setSessionCookies,
 } from "../lib/bff.ts";
 
-const SITE = "https://roadline.example";
+const SITE = "https://samservicesgroup.example";
 
 function request(method, headers = {}) {
   return new Request(`${SITE}/api/auth/login`, { method, headers });
@@ -135,7 +135,7 @@ test("fails closed in production when the site origin is not configured", () => 
   process.env.NODE_ENV = "production";
   try {
     assert.equal(
-      isSameOrigin(request("POST", { origin: "https://roadline.example" })),
+      isSameOrigin(request("POST", { origin: "https://samservicesgroup.example" })),
       false,
     );
   } finally {
@@ -169,7 +169,7 @@ test("uses forwarded host and protocol behind a reverse proxy", () => {
       headers: {
         origin: SITE,
         host: "backend:3000",
-        "x-forwarded-host": "roadline.example",
+        "x-forwarded-host": "samservicesgroup.example",
         "x-forwarded-proto": "https",
       },
     });
@@ -209,6 +209,10 @@ test("session cookies are HttpOnly, SameSite=Lax, and Secure", () => {
   });
 
   assert.equal(store.entries.size, 3);
+  assert.deepEqual(
+    [...store.entries.keys()].sort(),
+    ["sam_access", "sam_refresh", "sam_user"],
+  );
   for (const [, cookie] of store.entries) {
     assert.equal(cookie.options.httpOnly, true);
     assert.equal(cookie.options.sameSite, "lax");
@@ -235,13 +239,13 @@ test("session cookies use the explicit development override", () => {
 });
 
 test("fails closed when a production site URL is not HTTPS", () => {
-  process.env.NEXT_PUBLIC_SITE_URL = "http://roadline.example";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://samservicesgroup.example";
   process.env.NODE_ENV = "production";
   try {
     assert.equal(
       isSameOrigin(
         request("POST", {
-          origin: "http://roadline.example",
+          origin: "http://samservicesgroup.example",
           "sec-fetch-site": "same-origin",
         }),
       ),
@@ -276,14 +280,14 @@ test("allows explicit insecure localhost for Docker development builds", () => {
 });
 
 test("does not allow the insecure localhost override for public hosts", () => {
-  process.env.NEXT_PUBLIC_SITE_URL = "http://roadline.example";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://samservicesgroup.example";
   process.env.NODE_ENV = "production";
   process.env.BFF_ALLOW_INSECURE_LOCALHOST = "true";
   try {
-    const publicHost = new Request("http://roadline.example/api/auth/login", {
+    const publicHost = new Request("http://samservicesgroup.example/api/auth/login", {
       method: "POST",
       headers: {
-        origin: "http://roadline.example",
+        origin: "http://samservicesgroup.example",
         "sec-fetch-site": "same-origin",
       },
     });

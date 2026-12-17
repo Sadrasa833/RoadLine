@@ -1,8 +1,35 @@
 # Phase 1 — Requirements Analysis & System Architecture
 
-Project: Towing, Roadside Assistance & Transportation Platform
-Status: Architecture v1.1 — scope confirmed; business content and Persian copy pending
-Date: 2026-11-23
+Project: SAM Services Group Platform (originally: Roadline Towing & Transport)
+Status: Architecture v1.1 — historical planning document; see the note below
+Date: 2026-11-23 (original); rebrand notes added 2026-12-17
+
+> **Note (2026-12-17):** This document records the original Phase-1 plan.
+> Where the implemented system differs, the implementation is authoritative:
+>
+> - **Brand:** the platform is now **SAM Services Group** (blue identity,
+>   `647-581-0088`, `642 Sheppard Ave East, Toronto, ON M2K 1B9`). The design
+>   tokens in §10 below have been updated to the SAM blue palette.
+> - **Service catalog:** the active catalog is exactly **3 categories and
+>   14 services** (Roadside Assistance, Towing Services, Transportation),
+>   defined in `backend/apps/services/catalog.py` — not "14 fixed
+>   categories". Old Roadline services live in a `legacy` history bucket.
+> - **Internationalization:** the implemented product is **English-only**.
+>   Persian/RTL, django-modeltranslation, locale routing, and bilingual
+>   emails (§6, §7.4, phases 2–8 below) were **not built** and are deferred;
+>   no localized routes or translation layers exist in the codebase.
+> - Catalog, migration, and legacy-mapping details:
+>   `docs/SERVICE_CATALOG_MIGRATION.md`.
+
+> **Implementation note (2026-12-17):** This document records the original
+> phase-1 architecture plan. The shipped build is the English-language SAM
+> Services Group platform with the exact 3-category / 14-service catalog
+> (Roadside Assistance, Towing Services, Transportation) defined in
+> `backend/apps/services/catalog.py` and `frontend/lib/catalog.ts`. Where this
+> plan describes different category/service details (for example the Service
+> model row below), the implemented catalog and migration notes in
+> [`SERVICE_CATALOG_MIGRATION.md`](SERVICE_CATALOG_MIGRATION.md) take
+> precedence.
 
 ---
 
@@ -119,6 +146,13 @@ services. Optional MinIO profile emulates S3 locally; default dev uses local
 media.
 
 ## 6. Repository layout
+
+> **Implemented layout (2026-12-17):** the shipped repository is
+> **English-only** — there are no `messages/*.json`, `src/[locale]`, or
+> `src/i18n/` directories. The actual frontend layout is `frontend/app/`
+> (public and admin routes), `frontend/components/`, `frontend/lib/`
+> (including the mirrored catalog), `frontend/public/`, and
+> `frontend/tests/`. The tree below is the original bilingual plan.
 
 ```
 /frontend
@@ -242,6 +276,10 @@ is throttled (30/hour/IP); no enumeration possible in practice.
 
 ### 7.4 Internationalization
 
+> **Not implemented — deferred.** The shipped product is English-only: no
+> `LocaleMiddleware`, no django-modeltranslation, no `?lang=` parameter, and
+> no Persian copy. The bullets below describe the original plan only.
+
 - Django `LANGUAGES = [en (default), fa]`, `LocaleMiddleware`, and
   `USE_I18N = True`; stored timestamps remain UTC.
 - Translatable content fields are registered with django-modeltranslation and
@@ -295,7 +333,7 @@ notes. No specifications are displayed unless entered by staff.
 
 | Model | Key fields and rules |
 |-------|----------------------|
-| Service | Slug unique, category (14 fixed categories), translatable short/long description (rich text sanitized) and SEO, hero image, icon, benefits and steps (ordered child tables, translatable), related services M2M, service areas M2M (blank = all), price note (default "Contact for a quote"), featured/active |
+| Service | Slug unique, category (3 active categories plus `legacy` history bucket; 14 catalog services), translatable short/long description (rich text sanitized) and SEO, hero image, icon, benefits and steps (ordered child tables, translatable), related services M2M, service areas M2M (blank = all), price note (default "Contact for a quote"), featured/active/legacy |
 | ServiceBenefit / ServiceStep | Ordered, translatable title + description per service |
 | Faq | Translatable question and sanitized answer, optional service FK, optional service-area FK, category, order, published |
 | Testimonial | Author, company, city, translatable quote, `original_locale`, rating optional, source URL optional, received date, consent confirmed (required to publish), service FK optional, published per locale |
@@ -388,9 +426,10 @@ Notes:
 
 ### Design system
 
-- Brand tokens in Tailwind v4 `@theme`: navy `#101C2C`, industrial blue
-  `#1D4ED8`, safety orange `#F97316`, white, light gray `#F3F4F6`, charcoal
-  `#1F2937`.
+- Brand tokens in Tailwind v4 `@theme`: deep navy `#0B1B33`, professional blue
+  `#1D4ED8`, white, cool gray `#F3F4F6`, charcoal `#1F2937`, restrained
+  light-blue accent `#DBEAFE` (SAM Services Group blue identity; the original
+  safety orange `#F97316` accent is retired).
 - Type: Inter for Latin UI/body, Barlow Condensed (OFL, self-hosted via
   `next/font`) for industrial Latin display headings, and Vazirmatn (OFL) for
   Persian UI and display, with Persian-adjusted line heights. Fluid type scale.
@@ -399,7 +438,7 @@ Notes:
   rather than mirrored copies. Phone, email, reference-number, map, and numeric
   inputs remain LTR within Persian pages.
 - Radius 4–6 px (not pill-heavy), strong 8-pt spacing rhythm, 1 px steel
-  borders, restrained shadows, orange reserved for action/emergency emphasis.
+  borders, restrained shadows, blue reserved for primary actions and links.
 - Photography-led sections with dark navy overlays; no gradient-heavy AI look,
   no unlicensed imagery. Until licensed photos are supplied, use a deliberate
   "image pending" layout that still looks finished (solid navy panel,

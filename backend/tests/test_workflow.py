@@ -26,7 +26,7 @@ class AdminAPITests(TestCase):
             role=User.Role.DISPATCHER,
             is_staff=True,
         )
-        cls.service = Service.objects.get(slug="light-duty-towing")
+        cls.service = Service.objects.get(slug="fuel-delivery")
         cls.driver = Driver.objects.filter(availability=Driver.Availability.AVAILABLE).first()
         cls.vehicle = Vehicle.objects.filter(
             availability=Vehicle.Availability.AVAILABLE
@@ -220,7 +220,7 @@ class ReferenceAndModelTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_content", verbosity=0)
-        cls.service = Service.objects.get(slug="light-duty-towing")
+        cls.service = Service.objects.get(slug="fuel-delivery")
 
     def test_reference_is_unique_and_formatted(self):
         request_one = ServiceRequest.objects.create(
@@ -248,7 +248,7 @@ class ReferenceAndModelTests(TestCase):
             consent=True,
         )
         self.assertNotEqual(request_one.reference, request_two.reference)
-        self.assertRegex(request_one.reference, r"^RDL-\d{4}-[0-9A-Z]{5}-[0-9A-Z]{5}$")
+        self.assertRegex(request_one.reference, r"^SAM-\d{4}-[0-9A-Z]{5}-[0-9A-Z]{5}$")
         self.assertEqual(timezone.is_aware(request_one.created_at), True)
 
     def test_public_cannot_write_fleet(self):

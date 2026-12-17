@@ -5,9 +5,10 @@ import {
   Check,
   ClipboardCheck,
   Handshake,
+  MapPin,
   MessageSquare,
+  Phone,
   ShieldCheck,
-  Sparkles,
   Truck,
 } from "lucide-react";
 
@@ -18,26 +19,38 @@ import { getSettings } from "@/lib/server-api";
 export const metadata = {
   title: "About",
   description:
-    "A demonstration towing and transport website built around structured intake, careful equipment planning, and clear communication.",
+    "SAM Services Group provides roadside assistance, towing, and transportation in Toronto, Ontario. Call 647-581-0088 or submit a service request online.",
 };
+
+function telHref(value: string): string {
+  return `tel:${value.replace(/[^\d+]/g, "")}`;
+}
+
+function mapHref(address: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+}
 
 export default async function AboutPage() {
   const settings = await getSettings();
+  const phone = settings.primary_phone || "647-581-0088";
+  const address =
+    settings.full_address ||
+    "642 Sheppard Ave East, Toronto, ON M2K 1B9";
 
   return (
     <>
       <PageHero
-        eyebrow="About the operation"
+        eyebrow="About SAM Services Group"
         title={
           <>
-            Calm coordination
+            Roadside help.
             <br />
-            <span className="text-orange">when it matters.</span>
+            <span className="text-blue">Towing. Transportation.</span>
           </>
         }
-        description="This demonstration site presents an operation built around one idea: the quality of a towing or recovery job starts long before a truck reaches the scene."
+        description="SAM Services Group provides roadside assistance, towing, and transportation services up to 12,000 lb. Every online request is reviewed by a dispatcher before availability, timing, and pricing are confirmed."
         image="/images/about-crew.jpg"
-        imageAlt="Tow operator at work"
+        imageAlt="SAM Services Group roadside assistance and towing"
         crumbs={[{ href: "/about", label: "About" }]}
       >
         <div className="flex flex-wrap gap-3">
@@ -65,43 +78,58 @@ export default async function AboutPage() {
               <div className="relative h-full overflow-hidden">
                 <Image
                   src="/images/fleet-tow-unit.jpg"
-                  alt="Tow truck prepared for a job"
+                  alt="Flatbed tow truck prepared for a job"
                   fill
                   sizes="(max-width: 1024px) 100vw, 45vw"
                   className="object-cover"
                 />
               </div>
             </div>
-            <div className="mt-4 flex items-start gap-2 bg-amber-50 p-3 text-[0.68rem] leading-5 text-amber-800">
-              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              This is demonstration copy. Company history, credentials, and
-              operational claims must be supplied and verified before launch.
+            <div className="mt-4 grid gap-3 border border-line bg-mist p-4 text-[0.75rem] leading-6 text-slate-600">
+              <a
+                href={telHref(phone)}
+                className="flex items-start gap-3 text-navy transition hover:text-blue"
+              >
+                <Phone className="mt-1 h-4 w-4 shrink-0 text-blue" />
+                <span className="font-semibold">{phone}</span>
+              </a>
+              <a
+                href={mapHref(address)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-start gap-3 text-navy transition hover:text-blue"
+              >
+                <MapPin className="mt-1 h-4 w-4 shrink-0 text-blue" />
+                <span>{address}</span>
+              </a>
             </div>
           </div>
 
           <div>
             <p className="text-xl font-medium leading-9 text-slate-700">
-              A roadside problem is rarely just a vehicle problem. It is access,
-              timing, safety, equipment, and communication happening at once.
+              A roadside problem is rarely just one thing. It involves the
+              vehicle or item, the location, access, timing, and the right
+              equipment at the same time.
             </p>
             <div className="mt-6 space-y-5 text-[0.95rem] leading-8 text-slate-600">
               <p>
-                The intake on this site is built to surface the details that
-                change the plan: whether a vehicle rolls, whether a garage is
-                too low, whether a load can shift, whether the destination can
-                accept the unit. Those questions are not bureaucracy. They are
-                how a job avoids becoming a second problem.
+                SAM Services Group covers three broad categories: roadside
+                assistance, towing services, and transportation up to 12,000 lb.
+                The request form collects the details that matter for the
+                selected service, including where applicable the fuel type,
+                tire or battery issue, lockout details, dimensions, weight, or
+                cargo information.
               </p>
               <p>
                 Every request is an invitation for dispatch to review the job.
-                The website does not pretend to know the answer before the
-                details are in. A request is confirmed only after availability
-                and terms are discussed with a person.
+                The website does not pretend to know availability or pricing
+                before the details are in. A request is confirmed only after
+                availability and terms are discussed with a person.
               </p>
               <p>
                 The result is not a promise that every job is simple. It is a
-                promise that the response starts with the right information and
-                a clear next step.
+                clear intake and a next step that starts with the right
+                information.
               </p>
             </div>
 
@@ -110,12 +138,12 @@ export default async function AboutPage() {
                 {
                   icon: ClipboardCheck,
                   title: "Structured intake",
-                  body: "One request captures the vehicle, location, destination, access, and contact details.",
+                  body: "One request captures the service-specific details, location, and contact information.",
                 },
                 {
                   icon: Truck,
-                  title: "Equipment fit",
-                  body: "The unit is matched to the job rather than assumed from a generic service label.",
+                  title: "Service fit",
+                  body: "The request is matched to one of the three service categories and the appropriate equipment.",
                 },
                 {
                   icon: ShieldCheck,
@@ -129,7 +157,7 @@ export default async function AboutPage() {
                 },
               ].map((value) => (
                 <div key={value.title} className="border border-line bg-white p-5">
-                  <value.icon className="h-5 w-5 text-orange" />
+                  <value.icon className="h-5 w-5 text-blue" />
                   <h3 className="mt-4 font-display text-xl font-bold uppercase text-navy">
                     {value.title}
                   </h3>
@@ -148,43 +176,42 @@ export default async function AboutPage() {
         <div className="container-shell relative z-10">
           <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-20">
             <div>
-              <span className="eyebrow">How we think</span>
+              <span className="eyebrow">How requests are handled</span>
               <h2 className="display-title mt-4 text-4xl sm:text-5xl">
                 Six working
                 <br />
                 principles.
               </h2>
               <p className="mt-5 max-w-sm text-sm leading-7 text-white/50">
-                These are the standards the site is designed to communicate.
-                Replace this section with the company&apos;s verified operating
-                commitments before launch.
+                These principles describe how the website and request process
+                are designed to work.
               </p>
             </div>
             <div className="grid gap-x-10 gap-y-0 sm:grid-cols-2">
               {[
                 {
                   title: "Clarity before speed",
-                  body: "A fast wrong answer is still wrong. The first step is understanding the job.",
+                  body: "A form submission is reviewed before anything is confirmed.",
                 },
                 {
                   title: "No mystery pricing",
-                  body: "Pricing is discussed before work is confirmed. The form never charges a card.",
+                  body: "Pricing is discussed before work is confirmed. The website does not collect card details.",
                 },
                 {
                   title: "Access is part of the job",
-                  body: "Garage height, gate width, soft ground, and curb restrictions matter.",
+                  body: "Pickup location, clearance, and site access notes help dispatch understand the situation.",
                 },
                 {
                   title: "Respect the scene",
-                  body: "Emergency services and authorities take priority over recovery plans.",
+                  body: "Emergency services and authorities take priority over towing or transport plans.",
                 },
                 {
                   title: "Say what is known",
-                  body: "Estimates are labelled. Unknowns are treated as unknowns, not guesses.",
+                  body: "The website does not promise response times or availability before review.",
                 },
                 {
-                  title: "Close the loop",
-                  body: "Updates matter before, during, and after the vehicle moves.",
+                  title: "Clear next steps",
+                  body: "Dispatch contacts you with questions, availability, timing, and terms.",
                 },
               ].map((item, index) => (
                 <div
@@ -192,7 +219,7 @@ export default async function AboutPage() {
                   className="border-t border-white/15 py-6"
                 >
                   <div className="flex items-start gap-4">
-                    <span className="font-display text-lg font-semibold text-orange">
+                    <span className="font-display text-lg font-semibold text-blue">
                       {String(index + 1).padStart(2, "0")}
                     </span>
                     <div>
@@ -215,8 +242,8 @@ export default async function AboutPage() {
         <div className="container-shell grid gap-12 lg:grid-cols-2 lg:items-center">
           <div className="relative order-2 aspect-[5/4] overflow-hidden lg:order-1">
             <Image
-              src="/images/service-heavy-equipment.jpg"
-              alt="Specialized equipment on site"
+              src="/images/service-medium-duty.jpg"
+              alt="Flatbed towing and transportation equipment"
               fill
               sizes="(max-width: 1024px) 100vw, 50vw"
               className="object-cover"
@@ -224,7 +251,7 @@ export default async function AboutPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-transparent to-transparent" />
             <div className="absolute bottom-0 left-0 right-0 p-6">
               <p className="font-display text-2xl font-bold uppercase text-white">
-                Different equipment. Same standard of care.
+                Different equipment. One standard of care.
               </p>
             </div>
           </div>
@@ -250,10 +277,7 @@ export default async function AboutPage() {
                 </div>
               ))}
             </div>
-            <Link
-              href="/request"
-              className="btn btn-dark mt-8"
-            >
+            <Link href="/request" className="btn btn-dark mt-8">
               Start with the details
               <ArrowRight className="h-4 w-4" />
             </Link>

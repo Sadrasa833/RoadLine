@@ -1,3 +1,9 @@
+export type ServiceCategory =
+  | "roadside_assistance"
+  | "towing"
+  | "transportation"
+  | "legacy";
+
 export type CompanySettings = {
   company_name: string;
   legal_name: string;
@@ -11,8 +17,11 @@ export type CompanySettings = {
   primary_phone: string;
   emergency_phone: string;
   email: string;
+  street_address: string;
   city: string;
   region: string;
+  postal_code: string;
+  full_address: string;
   service_region: string;
   hours: Record<string, string>;
   social_links: Record<string, string>;
@@ -24,24 +33,29 @@ export type ServiceSummary = {
   id: string;
   title: string;
   slug: string;
-  category: "towing" | "roadside" | "recovery" | "transport";
+  category: ServiceCategory;
   summary: string;
   icon: string;
   hero_image: string | null;
   featured: boolean;
 };
 
+export type RelatedService = Pick<
+  ServiceSummary,
+  "id" | "title" | "slug" | "summary" | "icon" | "hero_image"
+>;
+
 export type ProcessStep = {
   title: string;
   description: string;
 };
 
-export type ServiceDetail = ServiceSummary & {
+export type ServiceDetail = Omit<ServiceSummary, "featured"> & {
   description: string;
   benefits: string[];
   process_steps: ProcessStep[];
   price_note: string;
-  related_services: ServiceSummary[];
+  related_services: RelatedService[];
   faqs: { id: string; question: string; answer: string }[];
   seo_title: string;
   seo_description: string;
@@ -60,6 +74,7 @@ export type Vehicle = {
   specs: { label: string; value: string }[];
   availability: string;
   is_featured: boolean;
+  is_demo?: boolean;
 };
 
 export type ServiceArea = {
@@ -173,6 +188,9 @@ export type AdminRequest = {
   priority_display?: string;
   service: string;
   service_slug?: string;
+  service_category?: ServiceCategory;
+  service_category_label?: string;
+  service_is_legacy?: boolean;
   request_type: string;
   customer_name: string;
   customer_phone: string;
@@ -196,6 +214,7 @@ export type AdminRequest = {
   vehicle_year?: number | null;
   vehicle_condition?: string;
   vehicle_details?: string;
+  service_details?: Record<string, string>;
   destination_unknown?: boolean;
   destination_postal_code?: string;
   customer_notes?: string;
@@ -209,8 +228,22 @@ export type AdminRequest = {
   source?: string;
   timeline?: TimelineEntry[];
   quotes?: AdminQuote[];
-  invoices?: unknown[];
+  invoices?: Invoice[];
   available_transitions?: { value: string; label: string }[];
+};
+
+export type Invoice = {
+  id: string;
+  number: string;
+  subtotal: string;
+  tax: string;
+  total: string;
+  currency: string;
+  status: string;
+  issued_on: string | null;
+  due_on: string | null;
+  paid_on: string | null;
+  created_at: string;
 };
 
 export type TimelineEntry = {
@@ -335,6 +368,7 @@ export type ExecutiveFilterState = {
     slug: string;
     title: string;
     category: string;
+    category_label?: string;
   }[];
   cities: string[];
 };
@@ -369,6 +403,16 @@ export type ExecutiveRevenueService = {
   service: string;
   category: string;
   category_label: string;
+  is_legacy?: boolean;
+  revenue: string;
+  share: number | null;
+  invoices: number;
+};
+
+export type ExecutiveRevenueCategory = {
+  category: string;
+  category_label: string;
+  is_legacy?: boolean;
   revenue: string;
   share: number | null;
   invoices: number;
@@ -470,6 +514,7 @@ export type ExecutiveDashboard = {
     };
     invoice_aging: ExecutiveAgingBucket[];
     invoice_status: Record<string, ExecutiveInvoiceStatus>;
+    revenue_by_category: ExecutiveRevenueCategory[];
     revenue_by_service: ExecutiveRevenueService[];
     revenue_by_city: ExecutiveRevenueCity[];
     trend: {

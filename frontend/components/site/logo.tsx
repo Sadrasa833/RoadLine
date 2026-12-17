@@ -12,31 +12,36 @@ export function Logo({
   return (
     <Link
       href="/"
-      aria-label="Roadline Towing & Transport home"
+      aria-label="SAM Services Group home"
       className={cn("group inline-flex items-center gap-3", className)}
     >
-      <span className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden bg-navy">
-        <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-          <path d="M9 48 24 15h11L20 48H9Z" fill="#F97316" />
-          <path d="M33 48 48 15h11L44 48H33Z" fill="#fff" />
-        </svg>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "flex h-11 shrink-0 items-center justify-center border-l-4 px-2.5 font-display text-xl font-bold leading-none tracking-[0.04em]",
+          inverted
+            ? "border-blue-soft bg-white/5 text-white"
+            : "border-blue bg-blue-tint text-navy",
+        )}
+      >
+        SAM
       </span>
       <span className="flex flex-col">
         <span
           className={cn(
-            "font-display text-[1.6rem] font-bold uppercase leading-none tracking-[0.03em]",
+            "font-display text-[1.35rem] font-bold uppercase leading-none tracking-[0.04em]",
             inverted ? "text-white" : "text-navy",
           )}
         >
-          Roadline
+          Services Group
         </span>
         <span
           className={cn(
-            "mt-1 text-[0.52rem] font-semibold uppercase tracking-[0.24em]",
+            "mt-1 text-[0.5rem] font-semibold uppercase tracking-[0.16em]",
             inverted ? "text-white/55" : "text-muted",
           )}
         >
-          Towing &amp; Transport
+          Roadside &middot; Towing &middot; Transportation
         </span>
       </span>
     </Link>

@@ -1,4 +1,4 @@
-"""Bounded liveness and readiness probes.
+﻿"""Bounded liveness and readiness probes.
 
 Responses contain only component status words. Exception messages, broker
 URLs, hostnames, and credentials are never returned to the caller.
@@ -34,7 +34,7 @@ def _database_ok() -> bool:
 
 
 def _cache_ok() -> bool:
-    key = f"roadline:health:{uuid.uuid4()}"
+    key = f"sam:health:{uuid.uuid4()}"
     try:
         cache.set(key, "ok", timeout=5)
         healthy = cache.get(key) == "ok"
@@ -69,7 +69,7 @@ def _celery_worker_ok(timeout: float) -> bool:
 
     worker = threading.Thread(
         target=probe,
-        name="roadline-health-celery",
+        name="sam-health-celery",
         daemon=True,
     )
     worker.start()

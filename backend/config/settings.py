@@ -1,4 +1,4 @@
-"""Django settings for the Roadline operations platform."""
+﻿"""Django settings for the SAM Services Group operations platform."""
 import os
 import re
 from datetime import timedelta
@@ -147,7 +147,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": env("POSTGRES_DB", "roadline_towing"),
+            "NAME": env("POSTGRES_DB", "sam_services"),
             "USER": env("POSTGRES_USER", "postgres"),
             "PASSWORD": env("POSTGRES_PASSWORD", ""),
             "HOST": env("POSTGRES_HOST", "127.0.0.1"),
@@ -256,10 +256,10 @@ SIMPLE_JWT = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Roadline Towing & Transport API",
+    "TITLE": "SAM Services Group API",
     "DESCRIPTION": (
         "Public content and request intake APIs plus authenticated operations "
-        "APIs for the Roadline Towing & Transport platform."
+        "APIs for the SAM Services Group platform."
     ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
@@ -279,7 +279,7 @@ SPECTACULAR_SETTINGS = {
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "roadline-local",
+        "LOCATION": "sam-services-local",
     }
 }
 REDIS_URL = os.getenv("REDIS_URL", "")
@@ -333,10 +333,10 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = env(
-    "DEFAULT_FROM_EMAIL", "Roadline Dispatch <dispatch@roadline.example>"
+    "DEFAULT_FROM_EMAIL", "SAM Services Group <webmaster@localhost>"
 )
 STAFF_NOTIFICATION_EMAILS = env_list(
-    "STAFF_NOTIFICATION_EMAILS", "dispatch@roadline.example"
+    "STAFF_NOTIFICATION_EMAILS", ""
 )
 
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:3000")
@@ -451,7 +451,7 @@ if not DEBUG:
     database_password = DATABASES["default"].get("PASSWORD", "")
     if DB_ENGINE != "sqlite" and (
         len(database_password) < 12
-        or database_password in {"postgres", "password", "roadline"}
+        or database_password in {"postgres", "password"}
         or any(
             marker in database_password.lower()
             for marker in placeholder_markers

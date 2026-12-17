@@ -9,13 +9,14 @@ function telHref(value: string): string {
 
 export function CtaBand({
   settings,
-  title = "Tell us what happened. We'll take it from there.",
-  description = "A dispatcher reviews the vehicle, location, and access details before equipment is committed. No automated promises — just a clear next step.",
+  title = "Tell us what you need. We'll take it from there.",
+  description = "A dispatcher reviews the service details, pickup location, and access before equipment is committed. Submitting a request is an intake step, not a confirmed booking.",
 }: {
   settings: CompanySettings;
   title?: string;
   description?: string;
 }) {
+  const phone = settings.primary_phone || "647-581-0088";
   return (
     <section className="relative overflow-hidden bg-navy">
       <div className="absolute inset-0 blueprint-grid opacity-50" />
@@ -33,15 +34,12 @@ export function CtaBand({
         </div>
         <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
           <Link href="/request" className="btn btn-primary clip-corner">
-            Start a request
+            Request Service
             <ArrowRight className="h-4 w-4" />
           </Link>
-          <a
-            href={telHref(settings.primary_phone)}
-            className="btn btn-outline"
-          >
+          <a href={telHref(phone)} className="btn btn-outline">
             <Phone className="h-4 w-4" />
-            {settings.primary_phone}
+            {phone}
           </a>
         </div>
       </div>

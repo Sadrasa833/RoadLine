@@ -464,7 +464,7 @@ export default function AdminFleetPage() {
           <div className="relative h-full w-full max-w-[540px] overflow-y-auto bg-white shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-5">
               <div>
-                <p className="text-[0.56rem] font-bold uppercase tracking-[0.13em] text-orange">
+                <p className="text-[0.56rem] font-bold uppercase tracking-[0.13em] text-blue">
                   Fleet record
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold uppercase text-navy">

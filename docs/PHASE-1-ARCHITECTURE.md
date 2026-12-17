@@ -592,6 +592,13 @@ Playwright smoke on PRs. No phase is "done" unless its tests pass.
 
 ## 14. Phase plan and exit gates
 
+> **Status note (2026-12-17):** the platform was built as an English-only SAM
+> Services Group product; the i18n/locale/translation items in phases 2–8
+> below were deferred and never implemented. The rebrand (exact 3-category /
+> 14-service catalog, conditional wizard, blue identity, legacy-data
+> migration) was completed and rehearsed — see
+> `docs/SERVICE_CATALOG_MIGRATION.md`.
+
 | Phase | Deliverable | Exit gate |
 |-------|-------------|-----------|
 | 1 | This document + scope decisions | Business inputs received; decisions confirmed |
